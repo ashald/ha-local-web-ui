@@ -67,7 +67,8 @@ please [open an issue](https://github.com/ashald/ha-local-web-ui/issues/new/choo
 | noVNC (a remote browser) | trusted | WebSocket; behind a reverse proxy's basic auth, stored in the settings |
 | A site behind oauth2-proxy 7.15 | isolated | signs the user in with [Who is viewing](#who-is-viewing) |
 
-Not working yet: the UniFi OS console's page navigates itself out of the proxy (being fixed).
+Not working yet: the UniFi OS console. Its page loads in trusted mode but stays blank, because
+its router expects to sit at `/` (see Limitations).
 The ESPHome `web_server` path is covered by the end-to-end tests with a stand-in page, not
 yet with a real device.
 
@@ -280,7 +281,10 @@ rather than in a public issue.
 - **Navigation by script in isolated mode.** A page that moves itself with `location.href = "/…"`
   or `location.assign("/…")` stays in the proxy in trusted mode (and in a tab of its own), but
   an isolated page's navigations can't be caught, so it may leave the proxy. Use trusted mode
-  for such a web UI (UniFi OS, for example).
+  for such a web UI.
+- **Apps that expect to sit at `/`.** Some single-page apps route on the page's path with no
+  base path setting (UniFi OS, for example). Through the proxy their path starts with the
+  session prefix, so they find no matching page and stay blank.
 - **No browser login prompts.** For HTTP Basic or Digest auth, store the login in the web
   UI's settings (its entry's *Configure* button). The browser's own prompt is not used,
   and credentials the browser holds are never sent to devices.
