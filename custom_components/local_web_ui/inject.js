@@ -145,6 +145,30 @@ function (cfg) {
         return original.call(this, state, title, rewrite(url));
       };
     });
+    // The page navigating itself: location.assign("/login"), location.href = "/",
+    // location.replace(...). Location cannot be patched, but the Navigation API
+    // reports every navigation before it starts: one that would leave the proxy is
+    // cancelled and started again at the proxied URL. Browsers fire it only in a
+    // document with a real origin, so it covers trusted views (and pages opened in a
+    // tab of their own); for isolated views see "Navigation by script" in DESIGN.md.
+    // Form submissions and downloads are left alone: the submit and click handlers
+    // below already rewrote them, and starting them again would lose their data.
+    if (window.navigation && window.navigation.addEventListener) {
+      window.navigation.addEventListener("navigate", function (event) {
+        if (!event.cancelable || event.hashChange || event.formData || event.downloadRequest) return;
+        // Same document: history.pushState / replaceState, rewritten above
+        if (event.destination.sameDocument) return;
+        var type = event.navigationType;
+        if (type !== "push" && type !== "replace") return;
+        var dest = event.destination && event.destination.url;
+        if (!dest) return;
+        var moved = rewrite(dest);
+        if (moved === dest) return;
+        event.preventDefault();
+        if (type === "replace") loc.replace(moved);
+        else loc.assign(moved);
+      });
+    }
     var nativeOpen = window.open;
     window.open = function () {
       var args = Array.prototype.slice.call(arguments);

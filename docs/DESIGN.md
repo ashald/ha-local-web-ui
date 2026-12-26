@@ -207,6 +207,19 @@ becomes the hub.
 - It sets `no-referrer` on requests and elements where the page asks for another
   policy, and `fetch(new Request(...))` with a body keeps working when its URL changes.
 - It provides the storage and cookie emulation above.
+- **Navigation by script.** `location` cannot be patched (`location.href = "/login"`,
+  `assign`, `replace`), so the script listens to the Navigation API's `navigate` event: a
+  push or replace navigation to a different document whose URL would leave the proxy is
+  cancelled and started again at the proxied URL (same type, so history stays right).
+  Form submissions and downloads are left alone (the submit and click handlers rewrote
+  them already; starting them again would lose their data). Browsers fire the event
+  only in a document with a real origin, so this covers trusted views and pages opened
+  in a tab of their own, in browsers with the Navigation API (verified in Chromium).
+  Fallback: the panel and the card check a trusted frame on every `load`, and a frame
+  that landed on one of HA's own paths is sent to the same path under the session
+  (Home Assistant shows for a moment). Isolated views have neither: their opaque origin
+  gets no `navigate` events and cannot be read from the panel, so such a page leaves the
+  proxy; trusted mode is the remedy. UniFi OS does this (`location.assign("/login?…")`).
 
 **Bodies and streaming**
 - Bodies up to 4 MiB are buffered, and compressible types are compressed.
@@ -358,6 +371,8 @@ Adding, ignoring and editing web UIs go through HA's own config entry flows.
 - Root-relative ES module imports (`import "/x.js"`) cannot be rewritten at runtime.
 - `Storage.prototype.getItem.call(localStorage, k)` throws with the emulated storage.
 - Iframes a page creates with script (`about:blank`) get their own opaque origin.
+- Isolated views: a page that navigates itself by script to a root-relative URL
+  (`location.assign("/login")`) leaves the proxy (see Navigation by script). Trusted mode works.
 - Isolated views: IndexedDB does not survive a reload; shared workers, and workers a
   worker starts, are not available.
 

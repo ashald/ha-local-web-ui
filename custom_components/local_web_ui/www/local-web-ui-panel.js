@@ -83,6 +83,28 @@ const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ESCAPES[c]);
 const icon = (name, fallback = "") =>
   customElements.get("ha-icon") ? `<ha-icon icon="${esc(name)}"></ha-icon>` : fallback;
 
+// A trusted web UI's frame that landed outside the proxy (the page navigated itself to
+// "/login" in a browser without the Navigation API, see inject.js) is sent back to the
+// same path under the current session. Isolated frames can't be read, nor need this
+// check from here.
+const PROXY_PATH = "/api/local_web_ui";
+function keepInProxy(frame, getSession) {
+  frame.addEventListener("load", () => {
+    const session = getSession();
+    if (!session || session.view.mode !== "trusted") return;
+    let where;
+    try {
+      where = frame.contentWindow.location;
+      if (where.origin !== window.location.origin) return;
+    } catch {
+      return; // Another origin: not ours to move
+    }
+    const viewPath = `${PROXY_PATH}/${session.view.view_id}/`;
+    if (where.protocol === "about:" || where.pathname.startsWith(viewPath)) return;
+    where.replace(`${viewPath}${session.token}${where.pathname}${where.search}${where.hash}`);
+  });
+}
+
 class LocalWebUiPanel extends HTMLElement {
   constructor() {
     super();
@@ -313,6 +335,7 @@ class LocalWebUiPanel extends HTMLElement {
                allow="fullscreen; clipboard-write" referrerpolicy="same-origin"></iframe>`;
     this._bindToolbar();
     const root = this.shadowRoot;
+    keepInProxy(root.querySelector("iframe"), () => (this._key === key ? this._session : null));
     root.querySelector(".more")?.addEventListener("click", (ev) => {
       ev.stopPropagation();
       const existing = root.querySelector(".popup");
@@ -492,6 +515,8 @@ class LocalWebUiCard extends HTMLElement {
       <${card} class="card" ${config.title ? `header="${esc(config.title)}"` : ""}>
         <div class="frame" style="padding-top: ${ratio}%">${body}</div>
       </${card}>`;
+    const frame = this.shadowRoot.querySelector("iframe");
+    if (frame) keepInProxy(frame, () => this._session);
   }
 
   async _restart() {

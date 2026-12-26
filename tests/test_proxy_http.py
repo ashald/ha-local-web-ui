@@ -2309,6 +2309,23 @@ def test_inject_script_attributes_and_pathname_hooks() -> None:
         assert f"{attr}: 1".encode() in proxy_module.INJECT_JS
 
 
+def test_inject_script_keeps_script_navigation_in_the_proxy() -> None:
+    """location.assign("/login") and the like are moved under the prefix (Navigation API)."""
+    js = proxy_module.INJECT_JS
+    assert b'window.navigation.addEventListener("navigate", function (event)' in js
+    # Only what can be started again without losing data, and not same-document ones
+    assert (
+        b"if (!event.cancelable || event.hashChange || event.formData || event.downloadRequest)"
+        b" return;"
+    ) in js
+    assert b"if (event.destination.sameDocument) return;" in js
+    assert b'if (type !== "push" && type !== "replace") return;' in js
+    assert b"var moved = rewrite(dest);" in js
+    assert b"event.preventDefault();" in js
+    assert b'if (type === "replace") loc.replace(moved);' in js
+    assert b"else loc.assign(moved);" in js
+
+
 def test_inject_script_memory_indexeddb_and_workers() -> None:
     """Isolated views get an in-memory IndexedDB and start workers through a loader."""
     js = proxy_module.INJECT_JS

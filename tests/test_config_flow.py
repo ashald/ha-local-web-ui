@@ -2396,3 +2396,14 @@ def test_card_module_defines_the_card() -> None:
     for name in ("local-web-ui-panel", "local-web-ui-card", "local-web-ui-card-editor"):
         assert f'"{name}"' in source or "`${CARD_TYPE}-editor`" in source, name
     assert "window.customCards" in source
+
+
+def test_panel_and_card_keep_trusted_frames_in_the_proxy() -> None:
+    """A trusted frame that landed on one of HA's own paths goes back under the session."""
+    source = (Path(config_flow.__file__).parent / "www" / "local-web-ui-panel.js").read_text()
+    assert "function keepInProxy(frame, getSession)" in source
+    assert 'session.view.mode !== "trusted"' in source
+    assert "where.pathname.startsWith(viewPath)" in source
+    assert "where.replace(`${viewPath}${session.token}${where.pathname}" in source
+    # The panel's frame and the card's frame
+    assert source.count("keepInProxy(") == 3
