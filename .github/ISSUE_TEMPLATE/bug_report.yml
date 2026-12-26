@@ -1,0 +1,55 @@
+name: A web UI doesn't work, or something else is broken
+description: Something that worked directly on your network fails through Local Web UIs.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Please don't paste passwords, tokens or session paths
+        (`/api/local_web_ui/<id>/<session>/…`): replace them with `…`.
+  - type: input
+    id: app
+    attributes:
+      label: Which web UI?
+      description: The device or app and its firmware or version, e.g. "WLED 0.15.0", "Brother MFC-L2700DW", "Transmission 4.0".
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options: [Isolated (default), Trusted]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens, and what did you expect?
+      description: A screenshot helps. Does the page work when you open its address directly on your network?
+    validations:
+      required: true
+  - type: textarea
+    id: console
+    attributes:
+      label: Browser console and network errors
+      description: In the browser's developer tools, the red lines in Console, and any failed requests in Network (status and URL).
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Home Assistant log
+      description: Lines mentioning `local_web_ui` (Settings → System → Logs).
+      render: text
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Local Web UIs, Home Assistant, browser or companion app (and OS).
+      placeholder: "Local Web UIs 0.5.1, Home Assistant 2026.12.1, Firefox 146 / iOS app 2026.12"
+    validations:
+      required: true
+  - type: dropdown
+    id: access
+    attributes:
+      label: How do you reach Home Assistant?
+      options: [On the local network, Nabu Casa, My own reverse proxy, Other]

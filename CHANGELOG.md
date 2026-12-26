@@ -1,0 +1,41 @@
+# Changelog
+
+Releases are on [GitHub](https://github.com/ashald/ha-local-web-ui/releases); each one has
+fuller notes. HACS offers releases only.
+
+## 0.5.1 (2026-12-27)
+- Fix: web UIs that build their own URLs under a path (WLED 0.15 and newer) no longer get the
+  proxy prefix twice. In HTML pages, `url(` now counts only as a CSS token.
+
+## 0.5.0 (2026-11-16)
+- Share a web UI with users who are not admins (*Who else can open it*), checked on every
+  request.
+- Dashboard card `custom:local-web-ui-card`, with a visual editor and a card picker entry.
+
+## 0.4.0 (2026-11-15)
+- *Tell the site who is viewing*: a short-lived OpenID Connect style JWT signed by Home
+  Assistant, with discovery and JWKS so sites and gateways (oauth2-proxy) can verify it.
+
+## 0.3.12 (2026-11-12)
+- Isolated web UIs get an in-memory IndexedDB and can start web workers, module workers
+  included.
+
+## 0.3.10 – 0.3.11 (2026-11-12)
+- Discovery: apps (add-ons) from any repository are no longer offered as device web UIs;
+  stale offers are withdrawn; one offer per URL.
+
+## 0.3.6 – 0.3.9 (2026-09-29 – 2026-10-07)
+- WebSocket and EventSource stay native objects (fixes noVNC and others that check them).
+- An API token per web UI, sent as Bearer, `X-Api-Key` or a header you name.
+- HTTP Digest authentication.
+- More device headers that could act on Home Assistant's origin are dropped.
+- Discovery no longer treats the domain of Home Assistant's own address as local.
+
+## 0.3.0 – 0.3.5 (2026-09-25 – 2026-09-26)
+- One config entry per web UI; global settings in their own entry.
+- Linked devices, Visit links that open the web UI in Home Assistant, list buttons.
+- Configurable local domain suffixes for discovery.
+
+## 0.2.0 (2026-09-25)
+- First public version: discovery, isolated and trusted modes, stored logins, per-user
+  cookies and storage, follows a site's move from http to https.

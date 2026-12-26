@@ -9,6 +9,8 @@ work wherever Home Assistant works:
 
 You don't need to open ports or change any firmware.
 
+![A discovered WLED device is added in one click, then a printer's own page opens inside Home Assistant](docs/img/demo.gif)
+
 | All your web UIs in one place | A device's own UI, proxied | On the device page |
 |---|---|---|
 | ![List](docs/img/list.png) | ![Porch Light](docs/img/device-ui.png) | ![Linked devices](docs/img/linked-device.png) |
@@ -49,6 +51,25 @@ You don't need to open ports or change any firmware.
   entry hidden, in the global settings.
 - **Dashboard card.** Show a web UI on any dashboard (see [Dashboard card](#dashboard-card)).
 - **Isolated by default.** See the next section.
+
+## Tested with
+
+These are the web UIs we run through it ourselves, on Home Assistant 2026.12 (the test suite
+and browser checks also run on 2026.9). Anything else may well work; if it doesn't,
+please [open an issue](https://github.com/ashald/ha-local-web-ui/issues/new/choose).
+
+| Web UI | Mode | Notes |
+|---|---|---|
+| WLED 16.1 | isolated | discovered from the WLED integration; live updates over its WebSocket |
+| Brother MFC-L2700DW printer | isolated | discovered |
+| PrusaLink (Prusa MINI) | trusted | discovered |
+| SilverBullet (notes app) | isolated | needs the in-memory IndexedDB and web workers |
+| noVNC (a remote browser) | trusted | WebSocket; behind a reverse proxy's basic auth, stored in the settings |
+| A site behind oauth2-proxy 7.15 | isolated | signs the user in with [Who is viewing](#who-is-viewing) |
+
+Not working yet: the UniFi OS console's page navigates itself out of the proxy (being fixed).
+The ESPHome `web_server` path is covered by the end-to-end tests with a stand-in page, not
+yet with a real device.
 
 ## Isolated and trusted
 
@@ -172,8 +193,13 @@ set up, so no dashboard resource needs to be added.
 
 Requires Home Assistant 2026.9 or newer.
 
-1. In HACS: ⋮ → *Custom repositories* → add `https://github.com/ashald/ha-local-web-ui` with
-   type *Integration*.
+[![Open this repository in the Marketplace or HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ashald&repository=ha-local-web-ui&category=integration)
+
+1. Add the repository (it is not in the catalog yet):
+   - **Home Assistant 2026.11 or newer:** *Settings → Marketplace → Add from link*, enter
+     `ashald/ha-local-web-ui` and select *Add*.
+   - **Older versions, with HACS:** ⋮ → *Custom repositories* → add
+     `https://github.com/ashald/ha-local-web-ui` with type *Integration*.
 2. Install **Local Web UIs** and restart Home Assistant.
 3. *Settings → Devices & services → Add integration → Local Web UIs.* This creates the
    entry for the global settings; add it again for each site of your own.
@@ -183,6 +209,8 @@ Requires Home Assistant 2026.9 or newer.
 
 **Upgrading from 0.2.** Your web UIs move to entries of their own on the first start, with
 their settings, logins and saved site data. Hidden devices become ignored discoveries.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 
 ## How it works
 
@@ -209,6 +237,37 @@ browser ──HTTPS──► Home Assistant  /api/local_web_ui/<web UI>/<session
 
 See [docs/DESIGN.md](docs/DESIGN.md) for the details.
 
+## Security
+
+Local Web UIs makes pages on your LAN, such as a router's admin page, reachable wherever your
+Home Assistant is reachable. That is the point of it, so think about who can get there.
+
+- **Who can open a web UI.** Only logged-in Home Assistant users: admins, and the users a web
+  UI is shared with. Every proxied request needs a session that the panel gets over Home
+  Assistant's authenticated WebSocket; sessions are 256-bit, tied to that user and web UI,
+  and end after 5 minutes without use (12 hours at most). Without one, the proxy answers 404 before it
+  contacts anything. If your Home Assistant is on the internet, its login (use multi-factor
+  authentication) now also guards these pages.
+- **Where the proxy can go.** Only to the addresses in your web UIs' settings, which only
+  admins can change. A request can never choose its own target, so the proxy is not an open
+  relay into your network.
+- **What a page can do.** Isolated pages (the default) cannot reach Home Assistant at all, see
+  [Isolated and trusted](#isolated-and-trusted). Trusted pages run as the viewing user: use
+  that mode only for software you fully trust. Service workers are refused in both modes.
+- **Stored logins and tokens.** A web UI's password or API token is kept in its config entry,
+  in Home Assistant's storage like the credentials of other integrations, and is sent only to
+  that web UI's address. Your browser's cookies and logins for Home Assistant are never
+  passed to a device.
+- **Site cookies and storage.** Kept on the server per Home Assistant user, so other users
+  don't share your logins to a device. *Forget my saved logins and data* in a web UI's
+  toolbar clears them.
+- **Who is viewing.** Off by default. When on, the signing key never leaves Home Assistant;
+  sites only get the public keys.
+
+Found a security problem? Please report it privately through
+[GitHub's security advisories](https://github.com/ashald/ha-local-web-ui/security/advisories/new)
+rather than in a public issue.
+
 ## Limitations
 
 - **Sidebar entries are global.** Home Assistant shows a panel to all users or to admins only,
@@ -218,6 +277,10 @@ See [docs/DESIGN.md](docs/DESIGN.md) for the details.
   root-relative `import "/…"` statements in JavaScript modules. A page that relies on them may
   not load. The same goes for a page that builds URLs from `location.origin` while isolated,
   because an isolated page's origin is `null`. Trusted mode usually fixes the second case.
+- **Navigation by script in isolated mode.** A page that moves itself with `location.href = "/…"`
+  or `location.assign("/…")` stays in the proxy in trusted mode (and in a tab of its own), but
+  an isolated page's navigations can't be caught, so it may leave the proxy. Use trusted mode
+  for such a web UI (UniFi OS, for example).
 - **No browser login prompts.** For HTTP Basic or Digest auth, store the login in the web
   UI's settings (its entry's *Configure* button). The browser's own prompt is not used,
   and credentials the browser holds are never sent to devices.
@@ -243,19 +306,29 @@ integration is designed to become its carrier.
 
 ## Related projects
 
-- [hass_ingress](https://github.com/lovelylain/hass_ingress) (custom integration, in the HACS
-  default list) proxies URLs you list in YAML at `/api/ingress/<name>/`, each with its own
-  sidebar panel. Proxied pages share Home Assistant's origin, so they can act as you.
-- [Multi-App Proxy](https://github.com/Pulpyyyy/multiappproxy) and
-  [Admin Panels](https://github.com/WilliamFriconneau/ha-admin-panels) are apps (add-ons)
-  that proxy several LAN UIs behind one ingress panel, also on Home Assistant's origin.
+- Home Assistant's own **Webpage** dashboard and card show a page in a plain iframe, with no
+  proxy: an `http://` page doesn't load in a Home Assistant opened over HTTPS, many devices
+  refuse to be framed, and LAN addresses don't work away from home. That gap is what Local
+  Web UIs fills.
+- [hass_ingress](https://github.com/lovelylain/hass_ingress) (custom integration, in the
+  catalog) is the mature, more flexible option: sidebar panels that proxy URLs through Home
+  Assistant, in several modes, with headers and rewrite rules you configure. Its proxied
+  pages share Home Assistant's origin, so they can act as you.
+- [Side Door](https://community.home-assistant.io/t/side-door-beta-open-your-local-web-apps-in-the-ha-sidebar-no-mixed-content-nothing-exposed/1036712),
+  [Multi-App Proxy](https://github.com/Pulpyyyy/multiappproxy) and similar apps proxy LAN
+  UIs behind Supervisor ingress, also on Home Assistant's origin, for admins, on
+  installations with Supervisor.
+- [Home Assistant Web Proxy](https://github.com/dermotduffy/hass-web-proxy-integration)
+  proxies URLs you allow for cards such as Frigate Card: a building block, not a way to
+  open a device's UI.
 - Browser-in-the-sidebar apps (Firefox, Chromium) stream a whole remote browser: fully
   isolated, but heavy, and not native on phones.
 
 Local Web UIs differs in three ways: it finds device UIs itself (from the device list),
 it isolates each page from Home Assistant by default, and it keeps each site's cookies
-separately per user on the server. An app (add-on) alone cannot isolate pages: Supervisor
-ingress authenticates with a `SameSite=Strict` cookie that isolated pages never send.
+separately per user on the server. It is an integration, so it also runs on installations
+without Supervisor. An app alone cannot isolate pages: Supervisor ingress authenticates
+with a `SameSite=Strict` cookie that isolated pages never send.
 
 ## Development
 
