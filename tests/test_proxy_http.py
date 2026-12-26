@@ -2266,6 +2266,36 @@ def test_https_upgrade(location: str, origin: str, expected: str | None) -> None
     assert (None if result is None else str(result)) == expected
 
 
+@pytest.mark.parametrize(
+    ("html", "expected"),
+    [
+        # CSS inside the page is rewritten
+        ("<style>a{background:url(/bg.png)}</style>", "<style>a{background:url(P/bg.png)}</style>"),
+        (
+            "<style>b{background: url( '/bg.png')}</style>",
+            "<style>b{background: url( 'P/bg.png')}</style>",
+        ),
+        ('<style>@import "/more.css";</style>', '<style>@import "P/more.css";</style>'),
+        (
+            "<div style='background-image:url(/x.png)'>",
+            "<div style='background-image:url(P/x.png)'>",
+        ),
+        (
+            "<style>c{mask:image-set(url(/m.png) 1x)}</style>",
+            "<style>c{mask:image-set(url(P/m.png) 1x)}</style>",
+        ),
+        # Not CSS: a script's own function that ends in "url" and adds the path the
+        # page is served under itself (WLED's getURL), and the URL constructor
+        ('<script>fetch(getURL("/json/si"))</script>', None),
+        ("<script>x=obj.toUrl('/a');y=my_url('/b');z=$url('/c')</script>", None),
+        ('<script>new URL("/api", "http://10.0.0.5")</script>', None),
+    ],
+)
+def test_html_rewriter_css_urls_only_in_css(html: str, expected: str | None) -> None:
+    rewrite = proxy_module.html_rewriter(URL("http://10.0.0.5"), "P")
+    assert rewrite(html.encode()).decode() == (html if expected is None else expected)
+
+
 def test_inject_script_attributes_and_pathname_hooks() -> None:
     """The injected script hooks getAttribute, getAttributeNS and pathname to unprefix links."""
     assert b"function unprefix(val)" in proxy_module.INJECT_JS

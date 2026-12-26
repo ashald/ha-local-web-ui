@@ -582,7 +582,7 @@ def html_rewriter(origin: URL, prefix: str) -> Callable[[bytes], bytes]:
         body = refresh.sub(to_prefix, body)
         body = _SRCSET.sub(lambda m: m[1] + srcset_item.sub(to_prefix, m[2]), body)
         # Stylesheets inside the page: <style> blocks and style attributes
-        body = _CSS_URL.sub(to_prefix, body)
+        body = _HTML_CSS_URL.sub(to_prefix, body)
         body = _META_REFERRER.sub(rb"\1x-referrer-removed", body)
         return _REFERRERPOLICY_ATTR.sub(rb"\1x-referrerpolicy-removed", body)
 
@@ -650,7 +650,14 @@ def inject_script(ctx: _Context, xhtml: bool = False) -> bytes:
     return script
 
 
+# Stylesheets: CSS is case-insensitive
 _CSS_URL = re.compile(rb"""(url\(\s*["']?|@import\s+["'])/(?!/)""", re.IGNORECASE)
+# <style> blocks and style attributes: the pass runs over the whole page, inline
+# scripts too, so "url(" counts only as a CSS token, in lowercase as CSS is
+# written: not the end of a name like getURL("/x") (a page that adds the path it
+# is served under itself, as WLED does, would get the prefix twice), nor the
+# URL("/x", base) constructor
+_HTML_CSS_URL = re.compile(rb"""((?<![\w$.\\-])url\(\s*["']?|(?<![\w$.\\-])@import\s+["'])/(?!/)""")
 
 
 def rewrite_css(body: bytes, prefix: str) -> bytes:

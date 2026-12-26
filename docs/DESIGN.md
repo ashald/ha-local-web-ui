@@ -178,7 +178,10 @@ becomes the hub.
   `src`/`href`/`action`/`formaction`/`poster`/`data`/`background`/`manifest` attributes
   (quoted or not, `<base href="/">` included), `srcset`, `<meta http-equiv="refresh">`, and
   `url(...)`/`@import` in `<style>` blocks and `style` attributes are rewritten under the
-  prefix. `<meta name="referrer">` tags and `referrerpolicy` attributes are neutralized.
+  prefix. In a page, `url(` counts only as a CSS token in lowercase, so inline scripts
+  keep their own calls: WLED's `getURL("/json/si")` already adds the path the page is
+  served under, and `new URL("/x", base)` names its own base. `<meta name="referrer">`
+  tags and `referrerpolicy` attributes are neutralized.
 - Every pattern stops at `<` and `>`, so rewriting stays linear in the size of the page
   whatever a device sends; pages over 256 KiB are rewritten in a worker thread.
 - The script below is injected right after `<head>` (or `<html>`, or the doctype), so
