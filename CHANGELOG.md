@@ -3,6 +3,12 @@
 Releases are on [GitHub](https://github.com/ashald/ha-local-web-ui/releases); each one has
 fuller notes. HACS offers releases only.
 
+## 0.5.2 (2026-12-27)
+- Fix: pages that navigate themselves by script (`location.assign`, `replace` or
+  `href = "/…"`, as UniFi OS does on its way to its login) now stay in the proxy in trusted
+  web UIs and in a tab of their own. Isolated web UIs can't catch these navigations: use
+  trusted mode for such pages (see Limitations in the README).
+
 ## 0.5.1 (2026-12-27)
 - Fix: web UIs that build their own URLs under a path (WLED 0.15 and newer) no longer get the
   proxy prefix twice. In HTML pages, `url(` now counts only as a CSS token.
