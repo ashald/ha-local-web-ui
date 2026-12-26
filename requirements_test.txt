@@ -1,3 +1,9 @@
 # Home Assistant 2026.9.3 and its test harness
 pytest-homeassistant-custom-component==0.13.366
 home-assistant-frontend==20260826.7
+# The bluetooth stack the harness patches, as Home Assistant 2026.9.3 pins it
+# (homeassistant/package_constraints.txt): habluetooth 10 dropped recover_adapter
+habluetooth==6.26.11
+bleak==3.0.2
+bleak-retry-connector==4.7.0
+bluetooth-auto-recovery==1.6.4
