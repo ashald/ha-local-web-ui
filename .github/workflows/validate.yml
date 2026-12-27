@@ -23,8 +23,6 @@ jobs:
       - uses: hacs/action@main
         with:
           category: integration
-          # Topics are set in the GitHub UI
-          ignore: topics
 
   lint:
     runs-on: ubuntu-latest

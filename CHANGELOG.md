@@ -3,6 +3,10 @@
 Releases are on [GitHub](https://github.com/ashald/ha-local-web-ui/releases); each one has
 fuller notes. HACS offers releases only.
 
+## 0.5.3 (2026-12-28)
+- Docs: tested web UIs, security notes, install from the Marketplace, limitations for apps
+  that expect to sit at `/`. CI runs the HACS checks with nothing skipped. No code changes.
+
 ## 0.5.2 (2026-12-27)
 - Fix: pages that navigate themselves by script (`location.assign`, `replace` or
   `href = "/…"`, as UniFi OS does on its way to its login) now stay in the proxy in trusted
