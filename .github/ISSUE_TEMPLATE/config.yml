@@ -1,1 +1,5 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Questions and ideas
+    url: https://community.home-assistant.io/t/local-web-uis-open-your-devices-own-web-pages-inside-home-assistant/1041397
+    about: Ask how to set something up, or share an idea, in the community forum thread.
