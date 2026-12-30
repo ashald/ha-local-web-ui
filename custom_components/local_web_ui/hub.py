@@ -33,6 +33,7 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.network import NoURLAvailableError, get_url
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_loaded_integration
+from homeassistant.util.ssl import get_default_context
 from yarl import URL
 
 from .const import (
@@ -481,8 +482,11 @@ class LocalWebUiHub:
         self.view_entries: dict[str, ConfigEntry] = {}
         # device_id -> configuration_url the owning integration set, while we link it
         self.originals: dict[str, str] = {}
+        self._link_journal: dict[str, str] = {}
         self._legacy: dict[str, Any] = {}
         self._refresh_lock = asyncio.Lock()
+        self._registry_refresh_task: asyncio.Task[None] | None = None
+        self._registry_refresh_pending = False
         self._cookies: dict[str, list[dict[str, str]]] = {}
         self._shim_storage: dict[str, dict[str, str]] = {}
         self._jars: dict[str, aiohttp.CookieJar] = {}
@@ -550,13 +554,13 @@ class LocalWebUiHub:
     async def async_load(self) -> None:
         """Load stored state; once per run, before any entry is set up."""
         data = await self._store.async_load() or {}
-        self.originals = dict(data.get("originals", {}))
+        self._link_journal = dict(data.get("originals", {}))
         self._legacy = {key: data[key] for key in ("hidden", "link_overrides") if key in data}
         jar = await self._jar_store.async_load() or {}
         self._cookies = dict(jar.get("cookies", {}))
         self._shim_storage = dict(jar.get("storage", {}))
         self._loaded = True
-        await self._async_sync_device_links()  # Recover before entries can rewrite again
+        await self._async_recover_device_links()
         # Users removed while the integration was not running
         users = {user.id for user in await self.hass.auth.async_get_users()}
         for user_id in {key.partition("|")[0] for key in (*self._cookies, *self._shim_storage)}:
@@ -641,6 +645,7 @@ class LocalWebUiHub:
             self._digest_challenges.pop(entry.entry_id, None)
             await self._async_sync_device_links()
             if last:
+                self._async_restore_device_links()
                 await self.async_remove_storage()
                 return
             self._async_forget_site_data(entry.entry_id)
@@ -965,69 +970,79 @@ class LocalWebUiHub:
             return f"{DEVICE_LINK_PREFIX}{view.view_id}"
         return None
 
-    async def _async_sync_device_links(self) -> None:
-        """Record originals before rewriting and keep them until restoration is saved."""
+    @callback
+    def _async_restore_device_links(self) -> dict[str, str]:
+        """Restore saved links and clear orphaned links from legacy versions."""
         registry = dr.async_get(self.hass)
-        originals = dict(self.originals)
-        rewrites: list[tuple[dr.DeviceEntry, str]] = []
-        retired: set[str] = set()
+        outstanding = {}
+        for device in iter_devices(registry):
+            if self._own_device(device) or not (device.configuration_url or "").startswith(
+                DEVICE_LINK_PREFIX
+            ):
+                continue
+            original = self._link_journal.get(device.id)
+            self._write(registry.async_update_device, device.id, configuration_url=original)
+            if original is not None:
+                outstanding[device.id] = original
+        return outstanding
+
+    async def _async_recover_device_links(self) -> None:
+        """Recover at startup, before any config entry can reapply the opt-in."""
+        outstanding = self._async_restore_device_links()
+        # The registry saves on its own schedule. Keep backups for links we just
+        # restored until a later startup observes the original already in the registry.
+        await self._async_save_link_journal(outstanding)
+
+    async def _async_save_link_journal(self, journal: dict[str, str]) -> bool:
+        if journal == self._link_journal:
+            return True
+        snapshot = {**self._legacy, "originals": journal}
+        await self._store.async_save(snapshot)
+        # HA logs write errors without propagating them. Never rewrite without a backup.
+        if await self._store.async_load() != snapshot:
+            _LOGGER.error("Could not save original device Visit links")
+            return False
+        self._link_journal = journal
+        return True
+
+    async def _async_sync_device_links(self) -> None:
+        """Record originals before rewriting, and restore links no longer wanted."""
+        registry = dr.async_get(self.hass)
+        journal = dict(self._link_journal)
+        rewrites: list[tuple[dr.DeviceEntry, str, str]] = []
         for device_id in {
-            *originals,
+            *self.originals,
             *(view.device_id for view in self._views.values() if view.device_id),
         }:
             device = main_device(registry, device_id)
-            if device is None:
-                if device_id in originals:
-                    retired.add(device_id)
-                continue
-            if self._own_device(device):
+            if device is None or self._own_device(device):
+                self.originals.pop(device_id, None)
                 continue
             current = device.configuration_url
             target = self._link_target(device)
             if current and current.startswith(DEVICE_LINK_PREFIX):
-                if device_id not in originals:
-                    continue
                 if target is None:
                     self._write(
                         registry.async_update_device,
                         device_id,
-                        configuration_url=originals[device_id],
+                        configuration_url=journal.get(device_id),
                     )
-                    retired.add(device_id)
-                elif current != target:
-                    rewrites.append((device, target))
+                    self.originals.pop(device_id, None)
+                elif (original := journal.get(device_id)) is not None and current != target:
+                    rewrites.append((device, target, original))
             elif current and target:
-                originals[device_id] = current
-                rewrites.append((device, target))
-            elif device_id in originals:
-                retired.add(device_id)
+                self.originals.pop(device_id, None)
+                journal[device_id] = current
+                rewrites.append((device, target, current))
+            else:
+                self.originals.pop(device_id, None)
 
-        if retired:
-            # HA defers registry writes. Flush before dropping the only copy of the old URLs.
-            # The device registry has no public flush API.
-            await registry._store.async_save(registry._data_to_save())
-            saved = await registry._store.async_load() or {}
-            if "devices" in saved:
-                still_linked = {
-                    item["id"]
-                    for item in saved["devices"]
-                    if (item.get("configuration_url") or "").startswith(DEVICE_LINK_PREFIX)
-                }
-                for device_id in retired - still_linked:
-                    del originals[device_id]
-
-        if originals != self.originals:
-            snapshot = {**self._legacy, "originals": originals}
-            await self._store.async_save(snapshot)
-            # HA logs write errors without propagating them. Never rewrite without a backup.
-            if await self._store.async_load() != snapshot:
-                _LOGGER.error("Could not save original device Visit links")
-                return
-            self.originals = originals
-
-        for device, target in rewrites:
+        if not await self._async_save_link_journal(journal):
+            return
+        for device, target, original in rewrites:
             if registry.async_get(device.id) is device and self._link_target(device) == target:
                 self._write(registry.async_update_device, device.id, configuration_url=target)
+                self.originals[device.id] = original
 
     @callback
     def _async_device_registry_updated(
@@ -1052,9 +1067,23 @@ class LocalWebUiHub:
         if device_id in self.originals or any(
             e.data.get(CONF_DEVICE_ID) == device_id for e in self.view_entries.values()
         ):
-            self.hass.async_create_task(self.async_refresh(), eager_start=False)
+            self._registry_refresh_pending = True
+            if self._registry_refresh_task is None:
+                self._registry_refresh_task = self.hass.async_create_task(
+                    self._async_refresh_from_registry(), eager_start=False
+                )
         elif device is not None:
             self.async_discover(only=device)
+
+    async def _async_refresh_from_registry(self) -> None:
+        """Coalesce registry events, including changes while saving a backup."""
+        try:
+            while self._registry_refresh_pending:
+                self._registry_refresh_pending = False
+                if self.active:
+                    await self.async_refresh()
+        finally:
+            self._registry_refresh_task = None
 
     # ---- web UI devices --------------------------------------------------------
 
@@ -1303,7 +1332,8 @@ class LocalWebUiHub:
                 inner = aiohttp.ThreadedResolver()
             client = aiohttp.ClientSession(
                 connector=aiohttp.TCPConnector(
-                    ssl=view.verify_ssl, resolver=LanOnlyResolver(inner)
+                    ssl=get_default_context() if view.verify_ssl else False,
+                    resolver=LanOnlyResolver(inner),
                 ),
                 cookie_jar=aiohttp.DummyCookieJar(),
             )
@@ -1340,15 +1370,12 @@ class LocalWebUiHub:
         await self._jar_store.async_save(self._jar_data())
 
     async def async_remove_storage(self) -> None:
-        """Forget originals, cookies and stored site data (last entry removed).
-
-        Removed through our own stores, so that saves still pending are cancelled.
-        """
+        """Forget site data and keep the journal while registry saves are pending."""
         self._cookies.clear()
         self._shim_storage.clear()
         self._jars.clear()
         self._offered.clear()
-        if not self.originals:
+        if not self._link_journal:
             await self._store.async_remove()
         await self._jar_store.async_remove()
         await self.identity.async_remove()

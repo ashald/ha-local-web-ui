@@ -268,8 +268,10 @@ Two private stores (`private=True`, `atomic_writes=True`):
 - `.storage/local_web_ui`: original device links;
 - `.storage/local_web_ui.jar`: site cookies and emulated localStorage per (user, view).
 
-A removed user's data and a removed web UI's data (every user's) are dropped. Removing the
-last entry deletes both stores.
+A removed user's data and a removed web UI's data (every user's) are dropped. Removing
+the last entry deletes the site data store. The private link journal retains saved URLs
+while Home Assistant's device registry writes are pending. A later startup with the
+integration loaded prunes originals whose device links are already restored.
 
 ## Lifecycle
 

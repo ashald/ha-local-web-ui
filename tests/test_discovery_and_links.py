@@ -20,6 +20,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.storage import Store
 from homeassistant.setup import async_setup_component
+from homeassistant.util.ssl import get_default_context
 import pytest
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -725,9 +726,9 @@ async def test_offer_looks_through_our_own_link(
     pending = offers(hass)
     assert set(pending) == {porch.id}
     assert (await offer_details(hass, pending[porch.id]))["url"] == PORCH_URL
-    # Its page gets its own link back; nothing is known for the other one
+    # Restore the known original and take away the orphaned Visit button.
     assert url_of(device_registry, porch.id) == PORCH_URL
-    assert url_of(device_registry, unknown.id) == link_for("other")
+    assert url_of(device_registry, unknown.id) is None
     assert hub_of(hass).originals == {}
 
 
@@ -1020,7 +1021,7 @@ async def test_visit_link_follows_hub_option(
     assert hub.originals == {}
     assert len(updates_for(registry_events, porch.id)) == 1
     await flush_storage(hass, freezer)
-    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {}
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: PORCH_URL}
 
     await set_options(hass, hub_entry, **{CONF_LINK_DEVICE_PAGES: True})
     assert url_of(device_registry, porch.id) == link_for(entry.entry_id)
@@ -1165,7 +1166,7 @@ async def test_deleting_web_ui_restores_link_and_forgets_site_data(
         assert hub.sessions.get(sessions[user_id, "nas"].token) is not None
     await flush_storage(hass, freezer)
     assert stored_site_keys(hass_storage) == {f"{user}|{nas.entry_id}" for user in ("alice", "bob")}
-    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {}
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: PORCH_URL}
 
 
 @pytest.mark.usefixtures("http")
@@ -1176,7 +1177,7 @@ async def test_deleting_web_ui_restores_link_and_forgets_site_data(
         False,
     ],
 )
-async def test_deleting_last_entry_restores_links_and_removes_storage(
+async def test_deleting_last_entry_restores_links_and_keeps_recovery_journal(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,
     owner: MockConfigEntry,
@@ -1206,15 +1207,21 @@ async def test_deleting_last_entry_restores_links_and_removes_storage(
     assert url_of(device_registry, porch.id) == PORCH_URL
     assert url_of(device_registry, kitchen.id) == KITCHEN_URL
     assert url_of(device_registry, cloud.id) == "https://cloud.example.com/d/1"
-    assert STORAGE_KEY not in hass_storage
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {
+        porch.id: PORCH_URL,
+        kitchen.id: KITCHEN_URL,
+    }
     assert STORAGE_KEY_JAR not in hass_storage
     assert not hub_of(hass).active
 
-    # Nothing listens any more, and no delayed save brings the storage back
+    # Nothing listens any more, and no delayed write brings site data back.
     device_registry.async_update_device(porch.id, configuration_url="http://192.168.1.81/")
     await flush_storage(hass, freezer)
     assert url_of(device_registry, porch.id) == "http://192.168.1.81/"
-    assert STORAGE_KEY not in hass_storage
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {
+        porch.id: PORCH_URL,
+        kitchen.id: KITCHEN_URL,
+    }
     assert STORAGE_KEY_JAR not in hass_storage
 
 
@@ -1332,7 +1339,10 @@ async def test_device_removed(
     assert hub.originals == {kitchen.id: KITCHEN_URL}
     assert entry.state is ConfigEntryState.LOADED
     await flush_storage(hass, freezer)
-    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {kitchen.id: KITCHEN_URL}
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {
+        porch.id: PORCH_URL,
+        kitchen.id: KITCHEN_URL,
+    }
 
 
 @pytest.mark.usefixtures("http")
@@ -1599,8 +1609,68 @@ async def test_device_tls_clients_use_separate_pools(
     verified = hub.http_client(hub.views[entry.entry_id])
     assert unverified is not verified
     for client, verify in ((unverified, False), (verified, True)):
-        assert client.connector._ssl is verify
+        assert client.connector._ssl is (get_default_context() if verify else False)
         assert isinstance(client.connector._resolver, LanOnlyResolver)
     assert await hass.config_entries.async_unload(entry.entry_id)
     assert await hass.config_entries.async_unload(hub.hub_entry.entry_id)
     assert verified.closed and unverified.closed
+
+
+@pytest.mark.usefixtures("http")
+async def test_startup_recovery_then_reapplies_opt_in(
+    hass: HomeAssistant,
+    owner: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+    hass_storage: dict[str, Any],
+    registry_events: list[Event[dict[str, Any]]],
+) -> None:
+    porch = add_device(device_registry, owner, "porch", link_for("old-view"))
+    legacy = add_device(device_registry, owner, "owner-replaced", KITCHEN_URL)
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {"originals": {porch.id: PORCH_URL, legacy.id: "http://old-url.local/"}},
+    }
+
+    await setup_hub(hass)
+    assert url_of(device_registry, porch.id) == PORCH_URL
+    assert url_of(device_registry, legacy.id) == KITCHEN_URL
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: PORCH_URL}
+    view = await add_device_web_ui(hass, porch)
+    assert url_of(device_registry, porch.id) == link_for(view.entry_id)
+    assert [e["action"] for e in updates_for(registry_events, porch.id)] == [
+        "create",
+        "update",
+        "update",
+    ]
+
+
+@pytest.mark.usefixtures("http")
+async def test_delete_disabled_entry_without_integration_setup_recovers_links(
+    hass: HomeAssistant,
+    owner: MockConfigEntry,
+    device_registry: dr.DeviceRegistry,
+    hass_storage: dict[str, Any],
+) -> None:
+    porch = add_device(device_registry, owner, "porch", link_for("legacy"))
+    unknown = add_device(device_registry, owner, "unknown", link_for("other"))
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {"originals": {porch.id: PORCH_URL}},
+    }
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id=HUB_UNIQUE_ID,
+        version=2,
+        minor_version=3,
+        disabled_by=ConfigEntryDisabler.USER,
+        data={CONF_KIND: KIND_HUB},
+    )
+    entry.add_to_hass(hass)
+    assert DOMAIN not in hass.data
+
+    await hass.config_entries.async_remove(entry.entry_id)
+    assert url_of(device_registry, porch.id) == PORCH_URL
+    assert url_of(device_registry, unknown.id) is None
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: PORCH_URL}
