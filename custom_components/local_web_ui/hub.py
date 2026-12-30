@@ -83,7 +83,7 @@ from .const import (
     TOKEN_NONE,
     TOKEN_X_API_KEY,
     VISIT_DEFAULT,
-    VISIT_HERE,
+    VISIT_DEVICE,
 )
 from .discovery import LanOnlyResolver, is_local_ui_url, parse_http_url
 from .identity import IdentityIssuer
@@ -481,6 +481,8 @@ class LocalWebUiHub:
         self.view_entries: dict[str, ConfigEntry] = {}
         # device_id -> configuration_url the owning integration set, while we link it
         self.originals: dict[str, str] = {}
+        self._legacy: dict[str, Any] = {}
+        self._refresh_lock = asyncio.Lock()
         self._cookies: dict[str, list[dict[str, str]]] = {}
         self._shim_storage: dict[str, dict[str, str]] = {}
         self._jars: dict[str, aiohttp.CookieJar] = {}
@@ -489,7 +491,7 @@ class LocalWebUiHub:
         self._write_waiters: dict[tuple[str, str], asyncio.Event] = {}
         # (state key, page id) -> sequence number of the page's last applied write
         self._page_writes: OrderedDict[tuple[str, str], int] = OrderedDict()
-        self._http: dict[str | bool, aiohttp.ClientSession] = {}
+        self._http: dict[tuple[bool, bool], aiohttp.ClientSession] = {}
         self._limiters: dict[str, asyncio.Semaphore] = {}
         # view_id -> (configured origin, https origin the site redirected to)
         self._upgrades: dict[str, tuple[URL, URL]] = {}
@@ -528,8 +530,7 @@ class LocalWebUiHub:
 
     def link_enabled(self, view_id: str) -> bool:
         """Whether the device's own "Visit" button opens this web UI here."""
-        choice = self.visit_link(view_id)
-        return self.link_default if choice == VISIT_DEFAULT else choice == VISIT_HERE
+        return self.link_default and self.visit_link(view_id) != VISIT_DEVICE
 
     @property
     def local_suffixes(self) -> tuple[str, ...]:
@@ -550,10 +551,12 @@ class LocalWebUiHub:
         """Load stored state; once per run, before any entry is set up."""
         data = await self._store.async_load() or {}
         self.originals = dict(data.get("originals", {}))
+        self._legacy = {key: data[key] for key in ("hidden", "link_overrides") if key in data}
         jar = await self._jar_store.async_load() or {}
         self._cookies = dict(jar.get("cookies", {}))
         self._shim_storage = dict(jar.get("storage", {}))
         self._loaded = True
+        await self._async_sync_device_links()  # Recover before entries can rewrite again
         # Users removed while the integration was not running
         users = {user.id for user in await self.hass.auth.async_get_users()}
         for user_id in {key.partition("|")[0] for key in (*self._cookies, *self._shim_storage)}:
@@ -584,8 +587,8 @@ class LocalWebUiHub:
         for unsub in self._unsubs:
             unsub()
         self._unsubs.clear()
-        for key, client in self._http.items():
-            if key == "discovered":
+        for (device, _), client in self._http.items():
+            if device:
                 await client.close()  # Our own connector
             else:
                 client.detach()  # Shares Home Assistant's connector; only let go of it
@@ -616,7 +619,7 @@ class LocalWebUiHub:
             ):
                 if previous:
                     self._async_move_site_data(previous, entry.entry_id)
-        self.async_refresh()
+        await self.async_refresh()
 
     async def async_remove_entry(self, entry: ConfigEntry, gone: bool) -> None:
         """A hub or web UI entry was unloaded; gone: disabled or removed for good."""
@@ -627,27 +630,24 @@ class LocalWebUiHub:
             # Device pages must not point at it, and open views must stop working
             self.sessions.end_view(entry.entry_id)
             self._digest_challenges.pop(entry.entry_id, None)
-            if (device_id := entry.data.get(CONF_DEVICE_ID)) and (
-                device := main_device(dr.async_get(self.hass), device_id)
-            ):
-                self._async_restore_device_link(device)
-        self.async_refresh()
+        await self.async_refresh()
         if not self.active:
             await self._async_stop()
 
-    @callback
-    def async_view_removed(self, entry: ConfigEntry) -> None:
-        """A web UI entry was deleted: end it everywhere and forget its data."""
-        self.sessions.end_view(entry.entry_id)
-        self._digest_challenges.pop(entry.entry_id, None)
-        self._async_forget_site_data(entry.entry_id)
-        if (device_id := entry.data.get(CONF_DEVICE_ID)) and (
-            device := main_device(dr.async_get(self.hass), device_id)
-        ):
-            self._async_restore_device_link(device)
-            self._offered.discard(device_id)
-            if self.active:
-                self.async_discover(only=device)  # Offer it again
+    async def async_entry_deleted(self, entry: ConfigEntry, *, last: bool) -> None:
+        """Clean up even for entries that were disabled or failed to load."""
+        async with self._refresh_lock:
+            self.sessions.end_view(entry.entry_id)
+            self._digest_challenges.pop(entry.entry_id, None)
+            await self._async_sync_device_links()
+            if last:
+                await self.async_remove_storage()
+                return
+            self._async_forget_site_data(entry.entry_id)
+            if self.active and (device_id := entry.data.get(CONF_DEVICE_ID)):
+                self._offered.discard(device_id)
+                if device := main_device(dr.async_get(self.hass), device_id):
+                    self.async_discover(only=device)
 
     @callback
     def _write(self, method: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
@@ -669,9 +669,16 @@ class LocalWebUiHub:
                 hosts.add((url.host.lower(), url.port or 0))
         return frozenset(hosts)
 
-    @callback
-    def async_refresh(self) -> None:
+    async def async_refresh(self) -> None:
         """Bring views, device links, web UI devices and discovery up to date."""
+        async with self._refresh_lock:
+            self._async_refresh_views()
+            await self._async_sync_device_links()
+            if self.active:
+                self.async_discover()
+
+    @callback
+    def _async_refresh_views(self) -> None:
         previous = self._views
         self._views = self._build_views()
         self.sessions.end_unshared(self._views)
@@ -683,10 +690,8 @@ class LocalWebUiHub:
                 self._async_forget_site_data(view_id)
             if view is None or (view.username, view.password) != (old.username, old.password):
                 self._digest_challenges.pop(view_id, None)
-        self.async_sync_device_links()
         for entry in self.view_entries.values():
             self._async_sync_entry_device(entry)
-        self.async_discover()
         trusted = frozenset(v.name for v in self._views.values() if v.mode == MODE_TRUSTED)
         if trusted - self._trusted:
             _LOGGER.warning(
@@ -872,9 +877,7 @@ class LocalWebUiHub:
         return area.name if area else None
 
     def _own_device(self, device: dr.DeviceEntry) -> bool:
-        return device.config_entry_id in self.view_entries or (
-            self.hub_entry is not None and device.config_entry_id == self.hub_entry.entry_id
-        )
+        return any(domain == DOMAIN for domain, _ in device.identifiers)
 
     # ---- discovery -------------------------------------------------------------
 
@@ -952,55 +955,79 @@ class LocalWebUiHub:
 
     # ---- device page links ---------------------------------------------------
 
-    @callback
-    def async_sync_device_links(self) -> None:
+    def _link_target(self, device: dr.DeviceEntry) -> str | None:
+        if (
+            not self._own_device(device)
+            and (view := self.view_for_device(device.id)) is not None
+            and view.view_id in self.view_entries
+            and self.link_enabled(view.view_id)
+        ):
+            return f"{DEVICE_LINK_PREFIX}{view.view_id}"
+        return None
+
+    async def _async_sync_device_links(self) -> None:
+        """Record originals before rewriting and keep them until restoration is saved."""
         registry = dr.async_get(self.hass)
+        originals = dict(self.originals)
+        rewrites: list[tuple[dr.DeviceEntry, str]] = []
+        retired: set[str] = set()
         for device_id in {
-            *self.originals,
+            *originals,
             *(view.device_id for view in self._views.values() if view.device_id),
         }:
-            if device := main_device(registry, device_id):
-                self._async_sync_device_link(device)
+            device = main_device(registry, device_id)
+            if device is None:
+                if device_id in originals:
+                    retired.add(device_id)
+                continue
+            if self._own_device(device):
+                continue
+            current = device.configuration_url
+            target = self._link_target(device)
+            if current and current.startswith(DEVICE_LINK_PREFIX):
+                if device_id not in originals:
+                    continue
+                if target is None:
+                    self._write(
+                        registry.async_update_device,
+                        device_id,
+                        configuration_url=originals[device_id],
+                    )
+                    retired.add(device_id)
+                elif current != target:
+                    rewrites.append((device, target))
+            elif current and target:
+                originals[device_id] = current
+                rewrites.append((device, target))
+            elif device_id in originals:
+                retired.add(device_id)
 
-    @callback
-    def _async_sync_device_link(self, device: dr.DeviceEntry) -> None:
-        """Point the device's "Visit" link at its web UI here, or give it back."""
-        if self._own_device(device):
-            return  # Our web UI devices always point here
-        registry = dr.async_get(self.hass)
-        current = device.configuration_url
-        ours = bool(current and current.startswith(DEVICE_LINK_PREFIX))
-        view = self.view_for_device(device.id)
-        link = view is not None and self.link_enabled(view.view_id)
-        if not current:
-            # The integration removed its URL; nothing left to link to
-            if self.originals.pop(device.id, None) is not None:
-                self._async_schedule_save()
-            return
-        if not ours:
-            # The owning integration set (or reset) its own URL: that is the original
-            if not link:
-                if self.originals.pop(device.id, None) is not None:
-                    self._async_schedule_save()
+        if retired:
+            # HA defers registry writes. Flush before dropping the only copy of the old URLs.
+            # The device registry has no public flush API.
+            await registry._store.async_save(registry._data_to_save())
+            saved = await registry._store.async_load() or {}
+            if "devices" in saved:
+                still_linked = {
+                    item["id"]
+                    for item in saved["devices"]
+                    if (item.get("configuration_url") or "").startswith(DEVICE_LINK_PREFIX)
+                }
+                for device_id in retired - still_linked:
+                    del originals[device_id]
+
+        if originals != self.originals:
+            snapshot = {**self._legacy, "originals": originals}
+            await self._store.async_save(snapshot)
+            # HA logs write errors without propagating them. Never rewrite without a backup.
+            if await self._store.async_load() != snapshot:
+                _LOGGER.error("Could not save original device Visit links")
                 return
-            if self.originals.get(device.id) != current:
-                self.originals[device.id] = current
-                self._async_schedule_save()
-        if link:
-            assert view is not None
-            target = f"{DEVICE_LINK_PREFIX}{view.view_id}"
-            if current != target:
-                self._write(registry.async_update_device, device.id, configuration_url=target)
-        else:
-            self._async_restore_device_link(device)
+            self.originals = originals
 
-    @callback
-    def _async_restore_device_link(self, device: dr.DeviceEntry) -> None:
-        original = self.originals.pop(device.id, None)
-        self._async_schedule_save()
-        if (device.configuration_url or "").startswith(DEVICE_LINK_PREFIX):
-            registry = dr.async_get(self.hass)
-            self._write(registry.async_update_device, device.id, configuration_url=original)
+        for device, target in rewrites:
+            if registry.async_get(device.id) is device and self._link_target(device) == target:
+                self._write(registry.async_update_device, device.id, configuration_url=target)
 
     @callback
     def _async_device_registry_updated(
@@ -1020,15 +1047,13 @@ class LocalWebUiHub:
         if device is not None and self._own_device(device):
             return  # One of our web UI devices
         if device is None:
-            # Removed, or turned into a child device (2026.9): no link of its own
             self._device_views.pop(device_id, None)
             self._async_withdraw_offer(device_id)
-            if self.originals.pop(device_id, None) is not None:
-                self._async_schedule_save()
-        if any(e.data.get(CONF_DEVICE_ID) == device_id for e in self.view_entries.values()):
-            self.async_refresh()  # A web UI's device: its URL, name or state changed
+        if device_id in self.originals or any(
+            e.data.get(CONF_DEVICE_ID) == device_id for e in self.view_entries.values()
+        ):
+            self.hass.async_create_task(self.async_refresh(), eager_start=False)
         elif device is not None:
-            self._async_sync_device_link(device)
             self.async_discover(only=device)
 
     # ---- web UI devices --------------------------------------------------------
@@ -1266,21 +1291,20 @@ class LocalWebUiHub:
 
     def http_client(self, view: View) -> aiohttp.ClientSession:
         """HTTP client for a view's upstream requests."""
-        if view.source == SOURCE_DEVICE:
-            # URLs chosen by devices and integrations: only connect to LAN addresses
-            key: str | bool = "discovered"
-        else:
-            key = view.verify_ssl
+        device = view.source == SOURCE_DEVICE
+        key = (device, view.verify_ssl)
         if (client := self._http.get(key)) is not None:
             return client
-        if key == "discovered":
+        if device:
             try:
                 # Home Assistant's shared resolver, which also resolves .local over mDNS
                 inner = aiohttp_client._async_get_or_create_resolver(self.hass)
             except Exception:  # noqa: BLE001 - private helper; fall back to the default
                 inner = aiohttp.ThreadedResolver()
             client = aiohttp.ClientSession(
-                connector=aiohttp.TCPConnector(ssl=False, resolver=LanOnlyResolver(inner)),
+                connector=aiohttp.TCPConnector(
+                    ssl=view.verify_ssl, resolver=LanOnlyResolver(inner)
+                ),
                 cookie_jar=aiohttp.DummyCookieJar(),
             )
         else:
@@ -1303,11 +1327,6 @@ class LocalWebUiHub:
 
     # ---- persistence ---------------------------------------------------------
 
-    def _data(self) -> dict[str, Any]:
-        return {
-            "originals": self.originals,
-        }
-
     def _jar_data(self) -> dict[str, Any]:
         return {"cookies": self._cookies, "storage": self._shim_storage}
 
@@ -1315,11 +1334,9 @@ class LocalWebUiHub:
     def _async_schedule_save(self) -> None:
         if not self._loaded:
             return
-        self._store.async_delay_save(self._data, 1)
         self._jar_store.async_delay_save(self._jar_data, 10)
 
     async def _async_save_now(self) -> None:
-        await self._store.async_save(self._data())
         await self._jar_store.async_save(self._jar_data())
 
     async def async_remove_storage(self) -> None:
@@ -1327,12 +1344,12 @@ class LocalWebUiHub:
 
         Removed through our own stores, so that saves still pending are cancelled.
         """
-        self.originals.clear()
         self._cookies.clear()
         self._shim_storage.clear()
         self._jars.clear()
         self._offered.clear()
-        await self._store.async_remove()
+        if not self.originals:
+            await self._store.async_remove()
         await self._jar_store.async_remove()
         await self.identity.async_remove()
 
@@ -1368,13 +1385,3 @@ def _parse_cookie(set_cookie: str) -> Any:
     except Exception:  # noqa: BLE001 - malformed cookie from a device
         return SimpleCookie()
     return cookie
-
-
-async def async_restore_device_links(hass: HomeAssistant) -> None:
-    """Give every device we linked its original URL back (on removal/disable)."""
-    store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
-    originals = (await store.async_load() or {}).get("originals", {})
-    registry = dr.async_get(hass)
-    for device in iter_devices(registry):
-        if device.configuration_url and device.configuration_url.startswith(DEVICE_LINK_PREFIX):
-            registry.async_update_device(device.id, configuration_url=originals.get(device.id))

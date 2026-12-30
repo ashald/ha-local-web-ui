@@ -79,7 +79,7 @@ def _hub_entry(**options: Any) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         version=2,
-        minor_version=2,
+        minor_version=3,
         title="Local Web UIs",
         unique_id=HUB_UNIQUE_ID,
         data={CONF_KIND: KIND_HUB},
@@ -100,7 +100,7 @@ async def _device_web_ui(
         MockConfigEntry(
             domain=DOMAIN,
             version=2,
-            minor_version=2,
+            minor_version=3,
             title=title,
             unique_id=device_unique_id(device.id),
             source=SOURCE_INTEGRATION_DISCOVERY,
@@ -118,7 +118,7 @@ async def _manual_web_ui(
         MockConfigEntry(
             domain=DOMAIN,
             version=2,
-            minor_version=2,
+            minor_version=3,
             title=title,
             data={CONF_KIND: KIND_VIEW},
             options={CONF_URL: url, CONF_MODE: MODE_ISOLATED, CONF_VERIFY_SSL: True},
@@ -346,7 +346,7 @@ async def test_targets_sharing_a_mac_get_separate_web_ui_devices(
     assert second_ours.id in await _list_linked(client, second.id)
 
     # Stable across refreshes: nothing is removed and created again
-    first_entry.runtime_data.async_refresh()
+    await first_entry.runtime_data.async_refresh()
     await hass.async_block_till_done()
     assert {device.id for device in _all_ours(hass)} == {first_ours.id, second_ours.id}
 

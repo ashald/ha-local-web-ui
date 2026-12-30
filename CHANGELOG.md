@@ -3,6 +3,13 @@
 Releases are on [GitHub](https://github.com/ashald/ha-local-web-ui/releases); each one has
 fuller notes. HACS offers releases only.
 
+## 0.5.4 (2026-12-30)
+- Replacing a device's original Visit link is opt-in at setup or in global options.
+  Existing installations reset to off and restore saved links.
+- Save the original link before replacing it and recover it on startup and removal.
+- Honor **Verify SSL certificate** for discovered device web UIs.
+- Redact shared user IDs in diagnostics and omit host subtitles for non-admins.
+
 ## 0.5.3 (2026-12-28)
 - Docs: tested web UIs, security notes, install from the Marketplace, limitations for apps
   that expect to sit at `/`. CI runs the HACS checks with nothing skipped. No code changes.

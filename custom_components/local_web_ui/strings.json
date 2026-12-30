@@ -4,7 +4,13 @@
     "step": {
       "hub": {
         "title": "Local Web UIs",
-        "description": "Open the web UIs of local devices and sites inside Home Assistant. This entry holds the options for all of them. Devices that link to a local web page (for example ESPHome with web_server) will be offered under Discovered; other sites are added with \"Add entry\"."
+        "description": "Open the web UIs of local devices and sites inside Home Assistant. This entry holds the options for all of them. Devices that link to a local web page (for example ESPHome with web_server) will be offered under Discovered; other sites are added with \"Add entry\".",
+        "data": {
+          "link_device_pages": "Replace original device Visit links"
+        },
+        "data_description": {
+          "link_device_pages": "Off by default. Turn this on to replace the Visit links on devices provided by other integrations with links to their Local Web UIs. Turning it off restores the original links. Each Local Web UI also has its own linked device with a Visit button that works with this setting off."
+        }
       },
       "web_ui": {
         "title": "Add a web UI",
@@ -43,7 +49,7 @@
       },
       "discovery_confirm": {
         "title": "Web UI of {name}",
-        "description": "Open the web UI of {name} ({url}) inside Home Assistant? {subtitle}"
+        "description": "Open the web UI of {name} ({url}) inside Home Assistant? {subtitle} The linked Local Web UI device has its own Visit button. The original device link is only replaced if you enabled that option in Local Web UIs settings."
       }
     },
     "error": {
@@ -70,7 +76,7 @@
         "description": "Options for all web UIs. Each web UI has settings of its own: the gear of its entry. The list of web UIs is at [Local Web UIs]({panel_url}). Web UIs that are told who is viewing get tokens from the issuer {issuer}.",
         "data": {
           "discovery": "Discover device web UIs",
-          "link_device_pages": "Open device \"Visit\" buttons here",
+          "link_device_pages": "Replace original device Visit links",
           "show_panel": "Show the list of web UIs in the sidebar",
           "panel_title": "Sidebar name",
           "panel_icon": "Sidebar icon",
@@ -80,7 +86,7 @@
         },
         "data_description": {
           "discovery": "Offer devices whose integration links to a local web page (their \"Visit\" button), such as ESPHome devices with web_server, WLED or printers. They appear under Discovered, where you add or ignore each.",
-          "link_device_pages": "The default for each web UI of a device: point the device's own \"Visit\" button at its web UI here, so it also works away from home. Each web UI can choose otherwise in its settings. Turning it off restores the original links.",
+          "link_device_pages": "Replace the Visit links on devices provided by other integrations with links to their Local Web UIs. Turning this off restores all original links. When on, individual web UIs can keep their original links.",
           "show_panel": "The web UIs' own pages keep working when the list is hidden.",
           "panel_title": "Leave empty for \"Local Web UIs\".",
           "panel_icon": "Icon of the list in the sidebar.",
@@ -113,7 +119,7 @@
           "url": "The full address of the page, including http or https and the port if it is not the default.",
           "mode": "Isolated (recommended) keeps the page away from Home Assistant: it cannot read Home Assistant's data or act as you, while its logins and storage still work. Trusted runs it with Home Assistant's own origin, which a few pages need (for example ones using IndexedDB). A trusted page's scripts get full administrator control of Home Assistant, so only use it for pages you fully trust.",
           "trusted_acknowledged": "Required for trusted mode.",
-          "visit_link": "Open this web UI from the device's own \"Visit\" button, or leave that button pointing at the device. The web UI's own device (in this entry) always opens it here.",
+          "visit_link": "Follow the global setting or keep the original device Visit link. The linked Local Web UI device always opens the web UI here.",
           "verify_ssl": "Turn off for devices with self-signed certificates.",
           "username": "Optional. Sent as HTTP Basic or Digest authentication, so you are not asked to log in.",
           "password": "The password for the username. When editing, leave it empty to keep the stored one.",
@@ -153,7 +159,6 @@
     "visit_link": {
       "options": {
         "default": "As set in the Local Web UIs options",
-        "here": "Open the web UI here",
         "device": "Open the device directly"
       }
     },

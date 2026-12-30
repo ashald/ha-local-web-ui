@@ -73,7 +73,6 @@ from custom_components.local_web_ui.const import (
     SESSION_TTL,
     VISIT_DEFAULT,
     VISIT_DEVICE,
-    VISIT_HERE,
 )
 from custom_components.local_web_ui.hub import LocalWebUiHub, device_unique_id
 
@@ -145,7 +144,7 @@ def hub_config_entry(options: dict[str, Any] | None = None) -> MockConfigEntry:
     return MockConfigEntry(
         domain=DOMAIN,
         version=2,
-        minor_version=2,
+        minor_version=3,
         entry_id=HUB_ID,
         title="Local Web UIs",
         data={CONF_KIND: KIND_HUB},
@@ -159,7 +158,7 @@ def manual_entry(entry_id: str, title: str, url: str, **options: Any) -> MockCon
     return MockConfigEntry(
         domain=DOMAIN,
         version=2,
-        minor_version=2,
+        minor_version=3,
         entry_id=entry_id,
         title=title,
         data={CONF_KIND: KIND_VIEW},
@@ -180,7 +179,7 @@ def device_entry(
     return MockConfigEntry(
         domain=DOMAIN,
         version=2,
-        minor_version=2,
+        minor_version=3,
         entry_id=entry_id,
         title=title,
         source=SOURCE_INTEGRATION_DISCOVERY,
@@ -426,7 +425,7 @@ async def build_home(
 
 @pytest.fixture
 async def home(hass: HomeAssistant, http: None, owner: MockConfigEntry) -> Home:
-    return await build_home(hass, owner)
+    return await build_home(hass, owner, {CONF_LINK_DEVICE_PAGES: True})
 
 
 @pytest.fixture
@@ -551,7 +550,7 @@ async def test_views_linked_device_is_the_entrys_own_device(
 @pytest.mark.parametrize(
     ("options", "discovery", "link", "discovered"),
     [
-        ({}, True, True, 2),
+        ({}, True, False, 2),
         ({CONF_DISCOVERY: True, CONF_LINK_DEVICE_PAGES: False}, True, False, 2),
         ({CONF_DISCOVERY: False, CONF_LINK_DEVICE_PAGES: True}, False, True, 0),
         ({CONF_DISCOVERY: False, CONF_LINK_DEVICE_PAGES: False}, False, False, 0),
@@ -716,7 +715,7 @@ async def test_views_follow_entry_changes_in_place(
 
 
 @pytest.mark.parametrize("link_default", [True, False])
-@pytest.mark.parametrize("visit_link", [None, VISIT_DEFAULT, VISIT_HERE, VISIT_DEVICE])
+@pytest.mark.parametrize("visit_link", [None, VISIT_DEFAULT, VISIT_DEVICE])
 async def test_views_device_link_follows_visit_link_option(
     hass: HomeAssistant,
     http: None,
@@ -733,7 +732,7 @@ async def test_views_device_link_follows_visit_link_option(
     hass.config_entries.async_update_entry(home.printer_entry, options=options)
     await hass.async_block_till_done()
 
-    effective = link_default if visit_link in (None, VISIT_DEFAULT) else visit_link == VISIT_HERE
+    effective = link_default and visit_link != VISIT_DEVICE
     views = await list_views(ws)
     assert views[PRINTER_VIEW_ID]["device_link"] == link_state(
         enabled=effective, active=effective, choice=visit_link or VISIT_DEFAULT
@@ -798,11 +797,11 @@ async def test_views_without_hub_entry(
     assert result["hub_entry_id"] is None
     assert result["discovery"] is False
     assert result["discovered"] == 0
-    assert result["link_device_pages"] is True
+    assert result["link_device_pages"] is False
     views = {view["view_id"]: view for view in result["views"]}
     assert set(views) == {ROUTER_ID, PRINTER_VIEW_ID, KITCHEN_VIEW_ID}
-    assert views[PRINTER_VIEW_ID]["device_link"] == link_state(enabled=True, active=True)
-    assert url_of(hass, home.printer.id) == link_for(PRINTER_VIEW_ID)
+    assert views[PRINTER_VIEW_ID]["device_link"] == link_state(enabled=False, active=False)
+    assert url_of(hass, home.printer.id) == PRINTER_URL
 
 
 async def test_views_not_loaded_before_any_entry(
@@ -1210,7 +1209,7 @@ async def test_diagnostics_hub_entry(
     diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, home.hub)
     assert diagnostics == {
         "data": {CONF_KIND: KIND_HUB},
-        "options": dict(HUB_DEFAULTS),
+        "options": HUB_DEFAULTS | {CONF_LINK_DEVICE_PAGES: True},
         "web_uis": 3,
         # The devices whose "Visit" link points here now
         "device_page_links": sorted([home.printer.id, home.kitchen.id]),
@@ -1961,7 +1960,7 @@ async def test_ws_relay_session_socket_limit_holds_for_simultaneous_opens(
 # web UIs shared with users who are not admins
 # ---------------------------------------------------------------------------
 
-SHARED_VIEW_KEYS = {"view_id", "name", "subtitle", "mode", "area", "icon"}
+SHARED_VIEW_KEYS = {"view_id", "name", "mode", "area", "icon"}
 
 
 async def plain_login(
@@ -2014,6 +2013,20 @@ async def test_user_sees_and_opens_only_what_is_shared_with_them(
         assert error == {"code": "not_found", "message": "This web UI is not available to you"}
         error = await ws_error(ws, type=f"{DOMAIN}/clear_site_data", view_id=view_id)
         assert error["code"] == "not_found"
+
+
+async def test_diagnostics_redacts_shared_user_ids(
+    hass: HomeAssistant,
+    home: Home,
+    hass_client: ClientSessionGenerator,
+    hass_ws_client: WebSocketGenerator,
+) -> None:
+    user, _ = await plain_login(hass, hass_ws_client)
+    await share(hass, home.router, user.id)
+    diagnostics = await get_diagnostics_for_config_entry(hass, hass_client, home.router)
+    assert diagnostics["options"][CONF_USERS] == "**REDACTED**"
+    assert diagnostics["view"]["shared_with_users"] == 1
+    assert user.id not in json.dumps(diagnostics)
 
 
 async def test_unsharing_ends_the_users_sessions_only(

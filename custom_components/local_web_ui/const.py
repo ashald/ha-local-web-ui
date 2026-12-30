@@ -66,7 +66,7 @@ CONF_VISIT_LINK: Final = "visit_link"
 VISIT_DEFAULT: Final = "default"
 VISIT_HERE: Final = "here"
 VISIT_DEVICE: Final = "device"
-VISIT_CHOICES: Final = (VISIT_DEFAULT, VISIT_HERE, VISIT_DEVICE)
+VISIT_CHOICES: Final = (VISIT_DEFAULT, VISIT_DEVICE)
 CONF_PANEL_TITLE: Final = "panel_title"
 CONF_PANEL_ICON: Final = "panel_icon"
 CONF_LOCAL_DOMAINS: Final = "local_domains"
@@ -76,7 +76,7 @@ CONF_IDENTITY_URL: Final = "identity_url"
 CONF_IDENTITY_CLAIMS: Final = "identity_claims"
 DEFAULT_PANEL_ICON: Final = "mdi:web-box"
 DEFAULT_DISCOVERY: Final = True
-DEFAULT_LINK_DEVICE_PAGES: Final = True
+DEFAULT_LINK_DEVICE_PAGES: Final = False
 DEFAULT_SHOW_PANEL: Final = True
 DEFAULT_LOCAL_SUFFIXES: Final = (".local", ".home.arpa")
 # Top-level names used on home networks that no one can register publicly

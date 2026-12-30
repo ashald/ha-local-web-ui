@@ -58,7 +58,6 @@ def _view_json(hub: LocalWebUiHub, view: View, admin: bool = True) -> dict[str, 
         return {
             "view_id": view.view_id,
             "name": view.name,
-            "subtitle": view.subtitle,
             "mode": view.mode,
             "area": hub.area_name(view.device_id),
             "icon": view.icon,

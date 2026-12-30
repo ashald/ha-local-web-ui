@@ -50,8 +50,8 @@ from custom_components.local_web_ui.const import (
     MODE_ISOLATED,
     STORAGE_KEY,
     STORAGE_KEY_JAR,
+    VISIT_DEFAULT,
     VISIT_DEVICE,
-    VISIT_HERE,
 )
 from custom_components.local_web_ui.discovery import (
     LanOnlyResolver,
@@ -135,7 +135,7 @@ async def setup_hub(hass: HomeAssistant, **options: Any) -> MockConfigEntry:
         MockConfigEntry(
             domain=DOMAIN,
             version=2,
-            minor_version=2,
+            minor_version=3,
             title="Local Web UIs",
             unique_id=HUB_UNIQUE_ID,
             data={CONF_KIND: KIND_HUB},
@@ -158,7 +158,7 @@ async def add_device_web_ui(
         MockConfigEntry(
             domain=DOMAIN,
             version=2,
-            minor_version=2,
+            minor_version=3,
             title=title or device.name or "Device",
             unique_id=device_unique_id(device.id),
             source=SOURCE_INTEGRATION_DISCOVERY,
@@ -178,7 +178,7 @@ async def add_manual_web_ui(hass: HomeAssistant, title: str, url: str) -> MockCo
         MockConfigEntry(
             domain=DOMAIN,
             version=2,
-            minor_version=2,
+            minor_version=3,
             title=title,
             data={CONF_KIND: KIND_VIEW},
             options={
@@ -796,7 +796,7 @@ async def test_configured_or_ignored_devices_are_not_offered(
     MockConfigEntry(
         domain=DOMAIN,
         version=2,
-        minor_version=2,
+        minor_version=3,
         source=SOURCE_IGNORE,
         unique_id=device_unique_id(ignored.id),
         title="Ignored",
@@ -1028,13 +1028,13 @@ async def test_visit_link_follows_hub_option(
 
 
 @pytest.mark.usefixtures("http")
-async def test_visit_link_without_hub_opens_here(
+async def test_visit_link_without_hub_keeps_original(
     hass: HomeAssistant, device_registry: dr.DeviceRegistry, owner: MockConfigEntry
 ) -> None:
     porch = add_device(device_registry, owner, "porch", PORCH_URL)
-    entry = await add_device_web_ui(hass, porch)
+    await add_device_web_ui(hass, porch)
     assert hub_of(hass).hub_entry is None
-    assert url_of(device_registry, porch.id) == link_for(entry.entry_id)
+    assert url_of(device_registry, porch.id) == PORCH_URL
 
 
 @pytest.mark.usefixtures("http")
@@ -1051,10 +1051,7 @@ async def test_visit_link_choice_of_the_web_ui(
     hub = hub_of(hass)
     linked = link_for(entry.entry_id)
 
-    await set_visit_link(hass, entry, VISIT_HERE)
-    assert entry.options[CONF_VISIT_LINK] == VISIT_HERE
-    assert url_of(device_registry, porch.id) == linked
-    assert hub.originals == {porch.id: PORCH_URL}
+    assert url_of(device_registry, porch.id) == (linked if hub_default else PORCH_URL)
 
     await set_visit_link(hass, entry, VISIT_DEVICE)
     assert entry.options[CONF_VISIT_LINK] == VISIT_DEVICE
@@ -1109,25 +1106,24 @@ async def test_disabling_web_ui_restores_link_and_ends_sessions(
 
 
 @pytest.mark.usefixtures("http")
-async def test_disabling_web_ui_restores_unsaved_original(
+async def test_updated_original_is_saved_before_relinking(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,
     owner: MockConfigEntry,
     freezer: FrozenDateTimeFactory,
     hass_storage: dict[str, Any],
 ) -> None:
-    """Links are restored from the originals in memory, not from what was saved."""
+    """An owner URL change is stored before we rewrite the link again."""
     porch = add_device(device_registry, owner, "porch", PORCH_URL)
     await setup_hub(hass)
     entry = await add_device_web_ui(hass, porch)
     await flush_storage(hass, freezer)
     assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: PORCH_URL}
 
-    # Changed right before disabling: the delayed save has not run yet
     device_registry.async_update_device(porch.id, configuration_url="http://192.168.1.84/")
     await hass.async_block_till_done()
     assert url_of(device_registry, porch.id) == link_for(entry.entry_id)
-    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: PORCH_URL}
+    assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: "http://192.168.1.84/"}
 
     assert await hass.config_entries.async_set_disabled_by(entry.entry_id, ConfigEntryDisabler.USER)
     await hass.async_block_till_done()
@@ -1455,7 +1451,7 @@ async def test_registry_updates_are_bounded(
     registry_events.clear()
     for entry in entries:
         await set_visit_link(hass, entry, VISIT_DEVICE)
-        await set_visit_link(hass, entry, VISIT_HERE)
+        await set_visit_link(hass, entry, VISIT_DEFAULT)
     # per web UI: unlink, link
     assert len(registry_events) == 2 * len(devices)
 
@@ -1541,3 +1537,70 @@ async def test_stores_are_private(hass: HomeAssistant) -> None:
         assert call.kwargs.get("private") is True, call
         assert call.kwargs.get("atomic_writes") is True, call
     assert keys == {STORAGE_KEY, STORAGE_KEY_JAR}
+
+
+@pytest.mark.usefixtures("http")
+async def test_failed_original_save_leaves_device_untouched(
+    hass: HomeAssistant, device_registry: dr.DeviceRegistry, owner: MockConfigEntry
+) -> None:
+    porch = add_device(device_registry, owner, "porch", PORCH_URL)
+    await setup_hub(hass)
+    hub = hub_of(hass)
+    with patch.object(hub._store, "async_save", new_callable=AsyncMock):
+        entry = await add_device_web_ui(hass, porch)
+    assert url_of(device_registry, porch.id) == PORCH_URL
+    assert hub.originals == {}
+    await hub.async_refresh()
+    assert url_of(device_registry, porch.id) == link_for(entry.entry_id)
+
+
+@pytest.mark.usefixtures("http")
+async def test_legacy_hub_upgrade_restores_link_until_opt_in(
+    hass: HomeAssistant,
+    device_registry: dr.DeviceRegistry,
+    owner: MockConfigEntry,
+    hass_storage: dict[str, Any],
+) -> None:
+    porch = add_device(device_registry, owner, "porch", link_for("porch"))
+    hass_storage[STORAGE_KEY] = {
+        "version": 1,
+        "key": STORAGE_KEY,
+        "data": {"originals": {porch.id: PORCH_URL}},
+    }
+    hub_entry = await _setup(
+        hass,
+        MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=HUB_UNIQUE_ID,
+            version=2,
+            minor_version=2,
+            data={CONF_KIND: KIND_HUB},
+            options={CONF_LINK_DEVICE_PAGES: True},
+        ),
+    )
+    entry = await add_device_web_ui(hass, porch)
+    assert not hub_of(hass).link_default
+    assert url_of(device_registry, porch.id) == PORCH_URL
+    await set_options(hass, hub_entry, **{CONF_LINK_DEVICE_PAGES: True})
+    assert url_of(device_registry, porch.id) == link_for(entry.entry_id)
+
+
+@pytest.mark.usefixtures("http")
+async def test_device_tls_clients_use_separate_pools(
+    hass: HomeAssistant, device_registry: dr.DeviceRegistry, owner: MockConfigEntry
+) -> None:
+    porch = add_device(device_registry, owner, "porch", "https://192.168.1.50/")
+    await setup_hub(hass)
+    entry = await add_device_web_ui(hass, porch)
+    hub = hub_of(hass)
+
+    unverified = hub.http_client(hub.views[entry.entry_id])
+    await set_options(hass, entry, **{CONF_VERIFY_SSL: True})
+    verified = hub.http_client(hub.views[entry.entry_id])
+    assert unverified is not verified
+    for client, verify in ((unverified, False), (verified, True)):
+        assert client.connector._ssl is verify
+        assert isinstance(client.connector._resolver, LanOnlyResolver)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    assert await hass.config_entries.async_unload(hub.hub_entry.entry_id)
+    assert verified.closed and unverified.closed

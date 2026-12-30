@@ -33,16 +33,17 @@ You don't need to open ports or change any firmware.
   - an API token, sent as a Bearer token, in `X-Api-Key`, or in a header you name;
   - who is viewing, as a token Home Assistant signs (see [Who is viewing](#who-is-viewing));
   - who else can open it: users who are not admins (see [Sharing](#sharing-with-users-who-are-not-admins));
-  - whether to verify the SSL certificate;
+  - whether to verify the SSL certificate for HTTPS, including discovered devices;
   - its own sidebar entry.
 - **Linked devices.** Each device web UI has a device of its own, "*device* web UI". Home
   Assistant shows it in the **Linked devices** card of the device's page, and its Visit
   button opens the web UI here. The device itself is left alone.
-- **Device page "Visit" links (optional, on by default).** The **Visit** button of the
-  device itself can open its web UI here instead of the LAN address, which fails away from
-  home. Switch it globally in the global settings, and per web UI in its settings (follow
-  the global setting, always here, or always the device's address). The original links are
-  restored when you switch it off or remove the web UI.
+- **Device page "Visit" links (off by default).** To make a device's original **Visit**
+  button open its Local Web UI, turn on **Replace original device Visit links** during
+  setup or in the global options. This changes links on devices provided by other
+  integrations. You can keep a device's original link in that web UI's settings.
+  Switching the global option off restores all original links. Disabling or removing a
+  web UI also restores its original link.
 - **Standalone pages.** Every web UI has its own address (`/local-web-ui/<id>`), an optional
   sidebar entry, and *open in a new tab* for a full-page view. Each row of the list has
   buttons to open it in a new tab, to its device page and to its settings. A web UI opened from a device
@@ -210,6 +211,14 @@ Requires Home Assistant 2026.9 or newer.
 
 **Upgrading from 0.2.** Your web UIs move to entries of their own on the first start, with
 their settings, logins and saved site data. Hidden devices become ignored discoveries.
+
+**Upgrading from 0.5.3 or earlier.** The global Visit-link setting resets to off.
+Home Assistant restores any original links Local Web UIs saved. Turn the setting on
+again if you want to replace them.
+
+**Uninstalling.** Remove the Local Web UIs entries from *Settings → Devices & services*
+before removing the integration's files. Home Assistant runs the link cleanup as it
+removes the entries.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each version.
 

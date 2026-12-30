@@ -119,7 +119,7 @@ IDENTITY_ERRORS = (
 
 HUB_OPTIONS: dict[str, bool] = {
     CONF_DISCOVERY: True,
-    CONF_LINK_DEVICE_PAGES: True,
+    CONF_LINK_DEVICE_PAGES: False,
     CONF_SHOW_PANEL: True,
 }
 
@@ -329,12 +329,17 @@ async def hub_entry(hass: HomeAssistant, http: None) -> ConfigEntry:
 # ---- config flow: the hub --------------------------------------------------
 
 
-async def test_user_flow_creates_hub(hass: HomeAssistant, http: None) -> None:
+@pytest.mark.parametrize("enable", [False, True])
+async def test_user_flow_creates_hub(hass: HomeAssistant, http: None, enable: bool) -> None:
     result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": SOURCE_USER})
     assert result["type"] is FlowResultType.FORM
     assert result["step_id"] == "hub"
-    assert not _fields(result["data_schema"])
-    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    fields = _fields(result["data_schema"])
+    assert set(fields) == {CONF_LINK_DEVICE_PAGES}
+    assert _default(fields[CONF_LINK_DEVICE_PAGES]) is False
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_LINK_DEVICE_PAGES: True} if enable else {}
+    )
     await hass.async_block_till_done()
 
     assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -343,7 +348,7 @@ async def test_user_flow_creates_hub(hass: HomeAssistant, http: None) -> None:
     assert entry.version == 2
     assert entry.unique_id == HUB_UNIQUE_ID
     assert dict(entry.data) == {CONF_KIND: KIND_HUB}
-    assert dict(entry.options) == HUB_OPTIONS
+    assert dict(entry.options) == HUB_OPTIONS | {CONF_LINK_DEVICE_PAGES: enable}
     assert entry.state is ConfigEntryState.LOADED
     hub = _hub(hass)
     assert entry.runtime_data is hub
@@ -867,7 +872,7 @@ async def test_hub_options_defaults_when_options_missing(hass: HomeAssistant, ht
     entry = MockConfigEntry(
         domain=DOMAIN,
         version=2,
-        minor_version=2,
+        minor_version=3,
         title=NAME,
         unique_id=HUB_UNIQUE_ID,
         data={CONF_KIND: KIND_HUB},
@@ -879,7 +884,7 @@ async def test_hub_options_defaults_when_options_missing(hass: HomeAssistant, ht
     fields = _fields(result["data_schema"])
     assert {k: _default(fields[k]) for k in HUB_OPTIONS} == HUB_OPTIONS
     assert _hub(hass).discovery_enabled
-    assert _hub(hass).link_default
+    assert not _hub(hass).link_default
     assert _panels(hass)[PANEL_URL_PATH].show_in_sidebar is True
 
 
@@ -1027,8 +1032,6 @@ async def test_device_web_ui_options_form(hass: HomeAssistant, hub_entry: Config
         (False, VISIT_DEFAULT, None, False),
         (True, VISIT_DEVICE, VISIT_DEVICE, False),
         (False, VISIT_DEVICE, VISIT_DEVICE, False),
-        (True, VISIT_HERE, VISIT_HERE, True),
-        (False, VISIT_HERE, VISIT_HERE, True),
     ],
 )
 async def test_device_web_ui_visit_link(
@@ -1598,7 +1601,7 @@ async def test_migration_moves_site_data_of_old_subentry_id(
 
 @pytest.mark.parametrize(
     ("override", "expected"),
-    [(None, None), (True, VISIT_HERE), (False, VISIT_DEVICE)],
+    [(None, None), (True, None), (False, VISIT_DEVICE)],
 )
 async def test_migration_link_overrides(
     hass: HomeAssistant,
@@ -1618,8 +1621,7 @@ async def test_migration_link_overrides(
     )
     [porch] = _view_entries(hass)
     assert porch.options.get(CONF_VISIT_LINK) == expected
-    linked = f"{DEVICE_LINK_PREFIX}{porch.entry_id}"
-    assert _device_url(hass, dev) == (DEVICE_URL if expected == VISIT_DEVICE else linked)
+    assert _device_url(hass, dev) == DEVICE_URL
 
 
 async def test_migration_without_subentries(
@@ -1756,13 +1758,14 @@ async def test_migration_moves_own_domain_to_option(
     # Setting up the integration sets up (and migrates) every entry
     await _migrate(hass, hub)
 
-    assert (hub.version, hub.minor_version) == (2, 2)
+    assert (hub.version, hub.minor_version) == (2, 3)
     assert hub.options.get(CONF_LOCAL_DOMAINS) == expected
     assert dict(hub.options) == {
         CONF_DISCOVERY: True,
+        CONF_LINK_DEVICE_PAGES: False,
         **({CONF_LOCAL_DOMAINS: expected} if expected else {}),
     }
-    assert (web_ui.version, web_ui.minor_version) == (2, 2)
+    assert (web_ui.version, web_ui.minor_version) == (2, 3)
     assert dict(web_ui.options) == {CONF_URL: "http://192.168.1.1/", CONF_MODE: MODE_ISOLATED}
     records = [r for r in caplog.records if "own address" in r.getMessage()]
     assert [r.levelno for r in records] == ([logged] if logged else [])
@@ -1774,7 +1777,7 @@ async def test_migration_from_v1_moves_own_domain_to_option(
     await hass.config.async_update(internal_url="https://ha.lan.ashald.net:8123")
     old = _v1_entry()
     await _migrate(hass, old)
-    assert (old.version, old.minor_version) == (2, 2)
+    assert (old.version, old.minor_version) == (2, 3)
     assert old.options[CONF_LOCAL_DOMAINS] == "lan.ashald.net"
 
 

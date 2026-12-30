@@ -99,7 +99,7 @@ class LocalWebUiConfigFlow(ConfigFlow, domain=DOMAIN):
     """The hub first; then web UIs, added by URL or discovered."""
 
     VERSION = 2
-    MINOR_VERSION = 2
+    MINOR_VERSION = 3
 
     def __init__(self) -> None:
         self._discovered: dict[str, Any] = {}
@@ -120,9 +120,25 @@ class LocalWebUiConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is not None:
             return self.async_create_entry(
-                title=NAME, data={CONF_KIND: KIND_HUB}, options=dict(HUB_DEFAULTS)
+                title=NAME,
+                data={CONF_KIND: KIND_HUB},
+                options={
+                    **HUB_DEFAULTS,
+                    CONF_LINK_DEVICE_PAGES: user_input.get(
+                        CONF_LINK_DEVICE_PAGES, DEFAULT_LINK_DEVICE_PAGES
+                    ),
+                },
             )
-        return self.async_show_form(step_id="hub")
+        return self.async_show_form(
+            step_id="hub",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        CONF_LINK_DEVICE_PAGES, default=DEFAULT_LINK_DEVICE_PAGES
+                    ): BooleanSelector()
+                }
+            ),
+        )
 
     async def async_step_web_ui(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """A web UI added by URL: any page Home Assistant can reach."""

@@ -257,8 +257,10 @@ It excludes loopback, link-local, multicast, cloud metadata addresses and names,
 Supervisor's `172.30.32.0/23` network, `*.localhost`, app hostnames (`core-*`, `local-*`
 and `<8 hex digits>-*` for any other repository, like `d5369777-music-assistant`, which
 Music Assistant links its players to; `supervisor`, `homeassistant`) and Home Assistant's
-own URLs. IPv4-mapped IPv6 addresses are checked as IPv4. Discovered views skip TLS verification, because LAN
-devices rarely have trusted certificates. Manual web UIs are not filtered.
+own URLs. IPv4-mapped IPv6 addresses are checked as IPv4. Discovered web UIs default to
+TLS verification off. Their **Verify SSL certificate** setting selects a verified or
+unverified client, both using the same LAN-only resolver. Manual web UIs default to
+TLS verification on and use Home Assistant's connector without discovery filtering.
 
 ## Storage
 
@@ -294,18 +296,18 @@ with no build step.
 - **Sidebar entries:** web UIs flagged "show in sidebar" get their own entry at
   `/local-web-ui-<view_id>`, using the same component in single-view mode.
 
-**Device page "Visit" link** (optional, on by default)
-- Where enabled, a device's `configuration_url` points at
-  `homeassistant://local-web-ui/<view_id>`, so the device page's "Visit" button opens the
-  view here.
-- It is controlled at two levels:
-  - a **global switch** in the hub options, `link_device_pages`;
-  - a **per web UI choice** in its options, `visit_link`: `default` (follow the global
-    switch), `here` or `device`.
-- The original URL is remembered for linked devices only. It is refreshed whenever the
-  owning integration rewrites it (for example on ESPHome reconnect), and restored when
-  linking is turned off, when the web UI is disabled or removed, or when the last entry
-  is removed.
+**Device page "Visit" link** (off by default)
+- The hub switch `link_device_pages` is offered in setup and options. It lets Local Web
+  UIs set the owning integration's `configuration_url` to
+  `homeassistant://local-web-ui/<view_id>`. Individual web UIs can follow the hub
+  setting or keep the device URL with `visit_link: device`.
+- Store the original URL before rewriting. If the owning integration sets a new URL,
+  save that URL before rewriting again. Restore only a URL that still points here
+  and has a recorded original. At startup, recover recorded links before setting up
+  entries and applying their current options.
+- Turning the hub option off or unloading the hub restores all original links.
+  Disabling or removing a web UI restores its own link. Remove the config entries
+  before uninstalling the files so Home Assistant can run the removal hooks.
 
 **Linked devices**
 - Each device web UI entry owns a device named "<name> web UI". It shares the device's

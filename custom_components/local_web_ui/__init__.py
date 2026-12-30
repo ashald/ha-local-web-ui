@@ -27,6 +27,7 @@ from homeassistant.helpers.typing import ConfigType
 from .const import (
     CONF_DEVICE_ID,
     CONF_KIND,
+    CONF_LINK_DEVICE_PAGES,
     CONF_LINKED_DEVICES,
     CONF_LOCAL_DOMAINS,
     CONF_PANEL_ICON,
@@ -51,7 +52,7 @@ from .const import (
     VISIT_DEVICE,
     VISIT_HERE,
 )
-from .hub import LocalWebUiHub, async_restore_device_links, device_unique_id, own_domain
+from .hub import LocalWebUiHub, device_unique_id, own_domain
 from .identity import async_register_identity_views
 from .proxy import async_register_proxy
 from .websocket import async_register_commands
@@ -104,7 +105,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LocalWebUiConfigEntry) -
 
 
 async def _async_entry_updated(hass: HomeAssistant, entry: LocalWebUiConfigEntry) -> None:
-    entry.runtime_data.async_refresh()
+    await entry.runtime_data.async_refresh()
     _async_sync_panels(hass)
 
 
@@ -115,21 +116,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: LocalWebUiConfigEntry) 
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: LocalWebUiConfigEntry) -> None:
-    hub: LocalWebUiHub = hass.data[DOMAIN]
     if entry.source == SOURCE_IGNORE:
         return
+    if (hub := hass.data.get(DOMAIN)) is None:
+        # A disabled entry may be removed before this component has been set up.
+        hub = LocalWebUiHub(hass)
+        await hub.async_load()
     last = not [
         e
         for e in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
         if e.entry_id != entry.entry_id
     ]
-    if last:
-        # Give every device its link back and forget everything
-        hub.sessions.end_view(entry.entry_id)
-        await async_restore_device_links(hass)
-        await hub.async_remove_storage()
-    elif entry.data.get(CONF_KIND) != KIND_HUB:
-        hub.async_view_removed(entry)
+    await hub.async_entry_deleted(entry, last=last)
 
 
 # ---- panels ---------------------------------------------------------------------
@@ -240,8 +238,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             device_id = options.pop(CONF_DEVICE_ID, None)
             if device_id is not None:
                 migrated.add(device_id)
-            if device_id in overrides:
-                options[CONF_VISIT_LINK] = VISIT_HERE if overrides[device_id] else VISIT_DEVICE
+            if device_id in overrides and not overrides[device_id]:
+                options[CONF_VISIT_LINK] = VISIT_DEVICE
             _async_start_flow(
                 hass,
                 {"source": SOURCE_IMPORT},
@@ -276,10 +274,11 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             version=2,
         )
         _LOGGER.info("Local Web UIs: web UIs moved to entries of their own")
-    if entry.minor_version < 2:
+    if entry.minor_version < 3:
         options = dict(entry.options)
         if (
-            entry.data.get(CONF_KIND) == KIND_HUB
+            entry.minor_version < 2
+            and entry.data.get(CONF_KIND) == KIND_HUB
             and CONF_LOCAL_DOMAINS not in options
             and (domain := own_domain(hass)) is not None
             and f".{domain}" not in DEFAULT_LOCAL_SUFFIXES
@@ -298,7 +297,12 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     "Add it to the local domains option if they should be",
                     domain,
                 )
-        hass.config_entries.async_update_entry(entry, options=options, minor_version=2)
+        if entry.data.get(CONF_KIND) == KIND_HUB:
+            # The old setup saved True even when the user made no choice.
+            options[CONF_LINK_DEVICE_PAGES] = False
+        elif options.get(CONF_VISIT_LINK) == VISIT_HERE:
+            options.pop(CONF_VISIT_LINK)
+        hass.config_entries.async_update_entry(entry, options=options, minor_version=3)
     return True
 
 
