@@ -53,6 +53,7 @@ from custom_components.local_web_ui.const import (
     STORAGE_KEY_JAR,
     VISIT_DEFAULT,
     VISIT_DEVICE,
+    VISIT_HERE,
 )
 from custom_components.local_web_ui.discovery import (
     LanOnlyResolver,
@@ -1565,18 +1566,35 @@ async def test_failed_original_save_leaves_device_untouched(
 
 
 @pytest.mark.usefixtures("http")
-async def test_legacy_hub_upgrade_restores_link_until_opt_in(
+@pytest.mark.parametrize("old_global", [None, False, True])
+@pytest.mark.parametrize("choice", [None, VISIT_DEFAULT, VISIT_DEVICE, VISIT_HERE])
+async def test_legacy_upgrade_preserves_visit_choice(
     hass: HomeAssistant,
     device_registry: dr.DeviceRegistry,
     owner: MockConfigEntry,
     hass_storage: dict[str, Any],
+    old_global: bool | None,
+    choice: str | None,
 ) -> None:
-    porch = add_device(device_registry, owner, "porch", link_for("porch"))
+    expected_global = old_global is not False
+    linked = choice == VISIT_HERE or (choice in (None, VISIT_DEFAULT) and expected_global)
+    target = link_for("porch")
+    porch = add_device(device_registry, owner, "porch", target if linked else PORCH_URL)
     hass_storage[STORAGE_KEY] = {
         "version": 1,
         "key": STORAGE_KEY,
-        "data": {"originals": {porch.id: PORCH_URL}},
+        "data": {"originals": {porch.id: PORCH_URL} if linked else {}},
     }
+    view = MockConfigEntry(
+        domain=DOMAIN,
+        version=2,
+        minor_version=2,
+        entry_id="porch",
+        unique_id=device_unique_id(porch.id),
+        data={CONF_KIND: KIND_VIEW, CONF_DEVICE_ID: porch.id},
+        options={CONF_VISIT_LINK: choice} if choice is not None else {},
+    )
+    view.add_to_hass(hass)
     hub_entry = await _setup(
         hass,
         MockConfigEntry(
@@ -1585,14 +1603,33 @@ async def test_legacy_hub_upgrade_restores_link_until_opt_in(
             version=2,
             minor_version=2,
             data={CONF_KIND: KIND_HUB},
-            options={CONF_LINK_DEVICE_PAGES: True},
+            options={CONF_LINK_DEVICE_PAGES: old_global} if old_global is not None else {},
         ),
     )
-    entry = await add_device_web_ui(hass, porch)
-    assert not hub_of(hass).link_default
-    assert url_of(device_registry, porch.id) == PORCH_URL
-    await set_options(hass, hub_entry, **{CONF_LINK_DEVICE_PAGES: True})
-    assert url_of(device_registry, porch.id) == link_for(entry.entry_id)
+    assert view.state is ConfigEntryState.LOADED
+    assert hub_entry.options[CONF_LINK_DEVICE_PAGES] is expected_global
+    assert view.options.get(CONF_VISIT_LINK) == choice
+    assert url_of(device_registry, porch.id) == (target if linked else PORCH_URL)
+
+
+@pytest.mark.usefixtures("http")
+async def test_legacy_standalone_device_keeps_its_visit_link(
+    hass: HomeAssistant, device_registry: dr.DeviceRegistry, owner: MockConfigEntry
+) -> None:
+    porch = add_device(device_registry, owner, "porch", PORCH_URL)
+    view = await _setup(
+        hass,
+        MockConfigEntry(
+            domain=DOMAIN,
+            version=2,
+            minor_version=2,
+            unique_id=device_unique_id(porch.id),
+            data={CONF_KIND: KIND_VIEW, CONF_DEVICE_ID: porch.id},
+        ),
+    )
+    assert hub_of(hass).hub_entry is None
+    assert view.options[CONF_VISIT_LINK] == VISIT_HERE
+    assert url_of(device_registry, porch.id) == link_for(view.entry_id)
 
 
 @pytest.mark.usefixtures("http")

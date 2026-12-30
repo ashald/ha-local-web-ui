@@ -9,7 +9,7 @@
           "link_device_pages": "Replace original device Visit links"
         },
         "data_description": {
-          "link_device_pages": "Off by default. Turn this on to replace the Visit links on devices provided by other integrations with links to their Local Web UIs. Turning it off restores the original links. Each Local Web UI also has its own linked device with a Visit button that works with this setting off."
+          "link_device_pages": "Off by default. Turn this on to replace the Visit links on devices provided by other integrations with links to their Local Web UIs. Individual web UIs can override this setting. Each Local Web UI also has its own linked device with a Visit button that works with this setting off."
         }
       },
       "web_ui": {
@@ -49,7 +49,7 @@
       },
       "discovery_confirm": {
         "title": "Web UI of {name}",
-        "description": "Open the web UI of {name} ({url}) inside Home Assistant? {subtitle} The linked Local Web UI device has its own Visit button. The original device link is only replaced if you enabled that option in Local Web UIs settings."
+        "description": "Open the web UI of {name} ({url}) inside Home Assistant? {subtitle} The linked Local Web UI device has its own Visit button. The global Visit link setting determines whether the original device link is replaced. You can override that for this web UI in its settings."
       }
     },
     "error": {
@@ -86,7 +86,7 @@
         },
         "data_description": {
           "discovery": "Offer devices whose integration links to a local web page (their \"Visit\" button), such as ESPHome devices with web_server, WLED or printers. They appear under Discovered, where you add or ignore each.",
-          "link_device_pages": "Replace the Visit links on devices provided by other integrations with links to their Local Web UIs. Turning this off restores all original links. When on, individual web UIs can keep their original links.",
+          "link_device_pages": "Replace the Visit links on devices provided by other integrations with links to their Local Web UIs. This applies to web UIs that follow the global setting. Individual web UIs can explicitly replace or keep their original link.",
           "show_panel": "The web UIs' own pages keep working when the list is hidden.",
           "panel_title": "Leave empty for \"Local Web UIs\".",
           "panel_icon": "Icon of the list in the sidebar.",
@@ -119,7 +119,7 @@
           "url": "The full address of the page, including http or https and the port if it is not the default.",
           "mode": "Isolated (recommended) keeps the page away from Home Assistant: it cannot read Home Assistant's data or act as you, while its logins and storage still work. Trusted runs it with Home Assistant's own origin, which a few pages need (for example ones using IndexedDB). A trusted page's scripts get full administrator control of Home Assistant, so only use it for pages you fully trust.",
           "trusted_acknowledged": "Required for trusted mode.",
-          "visit_link": "Follow the global setting or keep the original device Visit link. The linked Local Web UI device always opens the web UI here.",
+          "visit_link": "Follow the global setting, explicitly replace the original device Visit link, or keep it. The linked Local Web UI device always opens the web UI here.",
           "verify_ssl": "Turn off for devices with self-signed certificates.",
           "username": "Optional. Sent as HTTP Basic or Digest authentication, so you are not asked to log in.",
           "password": "The password for the username. When editing, leave it empty to keep the stored one.",
@@ -159,6 +159,7 @@
     "visit_link": {
       "options": {
         "default": "As set in the Local Web UIs options",
+        "here": "Open the web UI here",
         "device": "Open the device directly"
       }
     },

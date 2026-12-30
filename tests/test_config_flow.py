@@ -1032,6 +1032,8 @@ async def test_device_web_ui_options_form(hass: HomeAssistant, hub_entry: Config
         (False, VISIT_DEFAULT, None, False),
         (True, VISIT_DEVICE, VISIT_DEVICE, False),
         (False, VISIT_DEVICE, VISIT_DEVICE, False),
+        (True, VISIT_HERE, VISIT_HERE, True),
+        (False, VISIT_HERE, VISIT_HERE, True),
     ],
 )
 async def test_device_web_ui_visit_link(
@@ -1601,7 +1603,7 @@ async def test_migration_moves_site_data_of_old_subentry_id(
 
 @pytest.mark.parametrize(
     ("override", "expected"),
-    [(None, None), (True, None), (False, VISIT_DEVICE)],
+    [(None, None), (True, VISIT_HERE), (False, VISIT_DEVICE)],
 )
 async def test_migration_link_overrides(
     hass: HomeAssistant,
@@ -1615,13 +1617,15 @@ async def test_migration_link_overrides(
     await _migrate(
         hass,
         _v1_entry(
-            options={CONF_DISCOVERY: True, CONF_LINK_DEVICE_PAGES: True},
+            options={CONF_DISCOVERY: True, CONF_LINK_DEVICE_PAGES: False},
             subentries=[_v1_device_view("sub2", "Porch", dev.id)],
         ),
     )
     [porch] = _view_entries(hass)
     assert porch.options.get(CONF_VISIT_LINK) == expected
-    assert _device_url(hass, dev) == DEVICE_URL
+    assert _device_url(hass, dev) == (
+        f"{DEVICE_LINK_PREFIX}{porch.entry_id}" if expected == VISIT_HERE else DEVICE_URL
+    )
 
 
 async def test_migration_without_subentries(
@@ -1762,7 +1766,7 @@ async def test_migration_moves_own_domain_to_option(
     assert hub.options.get(CONF_LOCAL_DOMAINS) == expected
     assert dict(hub.options) == {
         CONF_DISCOVERY: True,
-        CONF_LINK_DEVICE_PAGES: False,
+        CONF_LINK_DEVICE_PAGES: True,
         **({CONF_LOCAL_DOMAINS: expected} if expected else {}),
     }
     assert (web_ui.version, web_ui.minor_version) == (2, 3)

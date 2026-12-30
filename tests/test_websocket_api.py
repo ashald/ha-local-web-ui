@@ -73,6 +73,7 @@ from custom_components.local_web_ui.const import (
     SESSION_TTL,
     VISIT_DEFAULT,
     VISIT_DEVICE,
+    VISIT_HERE,
 )
 from custom_components.local_web_ui.hub import LocalWebUiHub, device_unique_id
 
@@ -715,7 +716,7 @@ async def test_views_follow_entry_changes_in_place(
 
 
 @pytest.mark.parametrize("link_default", [True, False])
-@pytest.mark.parametrize("visit_link", [None, VISIT_DEFAULT, VISIT_DEVICE])
+@pytest.mark.parametrize("visit_link", [None, VISIT_DEFAULT, VISIT_DEVICE, VISIT_HERE])
 async def test_views_device_link_follows_visit_link_option(
     hass: HomeAssistant,
     http: None,
@@ -732,7 +733,7 @@ async def test_views_device_link_follows_visit_link_option(
     hass.config_entries.async_update_entry(home.printer_entry, options=options)
     await hass.async_block_till_done()
 
-    effective = link_default and visit_link != VISIT_DEVICE
+    effective = visit_link == VISIT_HERE or (link_default and visit_link != VISIT_DEVICE)
     views = await list_views(ws)
     assert views[PRINTER_VIEW_ID]["device_link"] == link_state(
         enabled=effective, active=effective, choice=visit_link or VISIT_DEFAULT

@@ -302,13 +302,15 @@ with no build step.
 - The hub switch `link_device_pages` is offered in setup and options. It lets Local Web
   UIs set the owning integration's `configuration_url` to
   `homeassistant://local-web-ui/<view_id>`. Individual web UIs can follow the hub
-  setting or keep the device URL with `visit_link: device`.
+  setting, opt in with `visit_link: here`, or keep the device URL with `visit_link: device`.
+  The hub switch defaults off for new installations. The migration preserves the previous
+  effective setting and existing individual overrides.
 - Store the original URL before rewriting. If the owning integration sets a new URL,
   save that URL before rewriting again. Restore only a URL that still points here
   and has a recorded original. At startup, recover recorded links before setting up
   entries and applying their current options.
-- Turning the hub option off or unloading the hub restores all original links.
-  Disabling or removing a web UI restores its own link. Remove the config entries
+- Turning the hub option off or unloading the hub restores original links that followed
+  that option. Disabling or removing a web UI restores its own link. Remove the config entries
   before uninstalling the files so Home Assistant can run the removal hooks.
 
 **Linked devices**

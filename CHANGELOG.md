@@ -3,6 +3,12 @@
 Releases are on [GitHub](https://github.com/ashald/ha-local-web-ui/releases); each one has
 fuller notes. HACS offers releases only.
 
+## 0.5.6 (2026-12-30)
+- New installations start with original device Visit links preserved. Upgrades from
+  0.5.3 or earlier keep their previous global setting and individual overrides.
+- If you already upgraded through 0.5.4 or 0.5.5, turn on the global Visit link switch
+  or individual **Open the web UI here** choices again if you had them on before.
+
 ## 0.5.5 (2026-12-30)
 - Fix startup on Home Assistant 2026.12 when device identifiers have a third component.
   This release includes all 0.5.4 changes below.

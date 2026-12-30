@@ -49,6 +49,7 @@ from .const import (
     STORAGE_KEY,
     STORAGE_VERSION,
     SUBENTRY_TYPE_VIEW,
+    VISIT_DEFAULT,
     VISIT_DEVICE,
     VISIT_HERE,
 )
@@ -238,8 +239,8 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             device_id = options.pop(CONF_DEVICE_ID, None)
             if device_id is not None:
                 migrated.add(device_id)
-            if device_id in overrides and not overrides[device_id]:
-                options[CONF_VISIT_LINK] = VISIT_DEVICE
+            if device_id in overrides:
+                options[CONF_VISIT_LINK] = VISIT_HERE if overrides[device_id] else VISIT_DEVICE
             _async_start_flow(
                 hass,
                 {"source": SOURCE_IMPORT},
@@ -298,10 +299,18 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     domain,
                 )
         if entry.data.get(CONF_KIND) == KIND_HUB:
-            # The old setup saved True even when the user made no choice.
-            options[CONF_LINK_DEVICE_PAGES] = False
-        elif options.get(CONF_VISIT_LINK) == VISIT_HERE:
-            options.pop(CONF_VISIT_LINK)
+            # The previous default was on. Preserve the existing effective setting.
+            options.setdefault(CONF_LINK_DEVICE_PAGES, True)
+        elif (
+            entry.data.get(CONF_DEVICE_ID)
+            and options.get(CONF_VISIT_LINK, VISIT_DEFAULT) == VISIT_DEFAULT
+            and not any(
+                other.data.get(CONF_KIND) == KIND_HUB and other.disabled_by is None
+                for other in hass.config_entries.async_entries(DOMAIN, include_ignore=False)
+            )
+        ):
+            # A legacy standalone device view also inherited the old "on" default.
+            options[CONF_VISIT_LINK] = VISIT_HERE
         hass.config_entries.async_update_entry(entry, options=options, minor_version=3)
     return True
 

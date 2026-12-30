@@ -84,7 +84,7 @@ from .const import (
     TOKEN_NONE,
     TOKEN_X_API_KEY,
     VISIT_DEFAULT,
-    VISIT_DEVICE,
+    VISIT_HERE,
 )
 from .discovery import LanOnlyResolver, is_local_ui_url, parse_http_url
 from .identity import IdentityIssuer
@@ -534,7 +534,8 @@ class LocalWebUiHub:
 
     def link_enabled(self, view_id: str) -> bool:
         """Whether the device's own "Visit" button opens this web UI here."""
-        return self.link_default and self.visit_link(view_id) != VISIT_DEVICE
+        choice = self.visit_link(view_id)
+        return self.link_default if choice == VISIT_DEFAULT else choice == VISIT_HERE
 
     @property
     def local_suffixes(self) -> tuple[str, ...]:

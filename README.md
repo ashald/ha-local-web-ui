@@ -41,9 +41,10 @@ You don't need to open ports or change any firmware.
 - **Device page "Visit" links (off by default).** To make a device's original **Visit**
   button open its Local Web UI, turn on **Replace original device Visit links** during
   setup or in the global options. This changes links on devices provided by other
-  integrations. You can keep a device's original link in that web UI's settings.
-  Switching the global option off restores all original links. Disabling or removing a
-  web UI also restores its original link.
+  integrations. The switch is off on new installations. In a web UI's settings, you can
+  follow the global setting, explicitly replace its original link, or keep it. Switching
+  the global option off restores links that follow it. Disabling or removing a web UI
+  restores its original link.
 - **Standalone pages.** Every web UI has its own address (`/local-web-ui/<id>`), an optional
   sidebar entry, and *open in a new tab* for a full-page view. Each row of the list has
   buttons to open it in a new tab, to its device page and to its settings. A web UI opened from a device
@@ -212,9 +213,12 @@ Requires Home Assistant 2026.9 or newer.
 **Upgrading from 0.2.** Your web UIs move to entries of their own on the first start, with
 their settings, logins and saved site data. Hidden devices become ignored discoveries.
 
-**Upgrading from 0.5.3 or earlier.** The global Visit-link setting resets to off.
-Home Assistant restores any original links Local Web UIs saved. Turn the setting on
-again if you want to replace them.
+**Upgrading from 0.5.3 or earlier to 0.5.6.** Your existing Visit links keep their
+previous behavior, including individual overrides.
+
+**If you already upgraded through 0.5.4 or 0.5.5.** Those versions reset the global
+switch and cleared any individual **Open the web UI here** choices. If you had them
+on, turn them on again in the global or individual web UI settings.
 
 **Uninstalling.** Remove the Local Web UIs entries from *Settings → Devices & services*
 before removing the integration's files. Home Assistant runs the link cleanup as it
