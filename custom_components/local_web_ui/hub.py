@@ -882,7 +882,8 @@ class LocalWebUiHub:
         return area.name if area else None
 
     def _own_device(self, device: dr.DeviceEntry) -> bool:
-        return any(domain == DOMAIN for domain, _ in device.identifiers)
+        # Device identifiers can include a third component in newer HA versions.
+        return any(identifier[0] == DOMAIN for identifier in device.identifiers)
 
     # ---- discovery -------------------------------------------------------------
 

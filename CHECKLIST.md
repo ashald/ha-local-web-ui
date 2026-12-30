@@ -18,6 +18,9 @@ Announcer.
 - [ ] Fix the review findings and have the independent reviewer check the
   resulting diff again. Record the reviewed commit, the result, and the checks
   run in the PR or release work record.
+- [ ] Before tagging, install the reviewed commit on our Home Assistant.
+  Verify it starts after restart, exercise the changed user flows on real
+  registry data, and check the startup logs. Record the HA version and results.
 - [ ] Run the test suite and lint. Confirm the GitHub Actions test, lint,
   hassfest and HACS jobs are green before cutting a new version tag. Verify
-  the release and smoke-test it in Home Assistant.
+  that the published release points to the reviewed and tested commit.

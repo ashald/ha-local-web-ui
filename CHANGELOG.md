@@ -3,7 +3,11 @@
 Releases are on [GitHub](https://github.com/ashald/ha-local-web-ui/releases); each one has
 fuller notes. HACS offers releases only.
 
-## 0.5.4 (2026-12-30)
+## 0.5.5 (2026-12-30)
+- Fix startup on Home Assistant 2026.12 when device identifiers have a third component.
+  This release includes all 0.5.4 changes below.
+
+## 0.5.4 (2026-12-30, withdrawn)
 - Replacing a device's original Visit link is opt-in at setup or in global options.
   Existing installations reset to off and restore saved links.
 - Save the original link before replacing it and recover it on startup and removal.

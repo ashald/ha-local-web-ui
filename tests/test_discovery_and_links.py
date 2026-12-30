@@ -1626,6 +1626,12 @@ async def test_startup_recovery_then_reapplies_opt_in(
 ) -> None:
     porch = add_device(device_registry, owner, "porch", link_for("old-view"))
     legacy = add_device(device_registry, owner, "owner-replaced", KITCHEN_URL)
+    # Some devices in HA 2026.12 register a third part in their identifiers.
+    third_party = device_registry.async_get_or_create(
+        config_entry_id=owner.entry_id,
+        identifiers={(OWNER_DOMAIN, "three-part", "identifier")},
+        configuration_url=PORCH_URL,
+    )
     hass_storage[STORAGE_KEY] = {
         "version": 1,
         "key": STORAGE_KEY,
@@ -1634,6 +1640,7 @@ async def test_startup_recovery_then_reapplies_opt_in(
 
     await setup_hub(hass)
     assert url_of(device_registry, porch.id) == PORCH_URL
+    assert url_of(device_registry, third_party.id) == PORCH_URL
     assert url_of(device_registry, legacy.id) == KITCHEN_URL
     assert hass_storage[STORAGE_KEY]["data"]["originals"] == {porch.id: PORCH_URL}
     view = await add_device_web_ui(hass, porch)
