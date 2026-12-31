@@ -2405,6 +2405,25 @@ def test_card_module_defines_the_card() -> None:
     assert "window.customCards" in source
 
 
+def test_panel_texts_are_complete_in_every_language() -> None:
+    source = (Path(config_flow.__file__).parent / "www" / "local-web-ui-panel.js").read_text(
+        encoding="utf-8"
+    )
+    block = source.split("const TEXTS = {\n", 1)[1].split("\n};\n", 1)[0]
+    languages = {
+        name: set(re.findall(r"^    (\w+):", texts, re.MULTILINE))
+        for name, texts in re.findall(r"^  (\w+): \{\n(.*?)^  \},", block, re.MULTILINE | re.DOTALL)
+    }
+    assert {"en", "de"} <= languages.keys()
+    for name, keys in languages.items():
+        assert keys == languages["en"], name
+    # Our own errors are matched by their English text
+    websocket = (Path(config_flow.__file__).parent / "websocket.py").read_text(encoding="utf-8")
+    for key in ("not_set_up", "gone", "not_available"):
+        text = re.search(rf'^    {key}: "(.+)",$', block, re.MULTILINE)
+        assert text and f'"{text[1]}"' in websocket, key
+
+
 def test_panel_and_card_keep_trusted_frames_in_the_proxy() -> None:
     """A trusted frame that landed on one of HA's own paths goes back under the session."""
     source = (Path(config_flow.__file__).parent / "www" / "local-web-ui-panel.js").read_text()
