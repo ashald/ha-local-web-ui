@@ -83,6 +83,132 @@ const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ESCAPES[c]);
 const icon = (name, fallback = "") =>
   customElements.get("ha-icon") ? `<ha-icon icon="${esc(name)}"></ha-icon>` : fallback;
 
+// ---- texts -------------------------------------------------------------------
+//
+// To add a language, add its block here. Texts it lacks are shown in English.
+const TEXTS = {
+  en: {
+    menu: "Menu",
+    back: "Back",
+    more: "More",
+    reload: "Reload",
+    settings: "Settings",
+    settings_hint: "Add web UIs and change options",
+    row_settings: "Settings (mode, login, who can open it…)",
+    loading: "Loading…",
+    connecting: "Connecting…",
+    web_uis: "Web UIs",
+    devices: "Devices",
+    sites: "Sites",
+    none_shared: "No web UIs are shared with you yet. An admin can share one in its settings.",
+    list_hint: "Each web UI is an entry of the integration: its settings are behind the ⚙ button on its row.",
+    add: "Add a web UI",
+    discovered_one: "1 discovered web UI is waiting to be added or ignored.",
+    discovered_other: "{count} discovered web UIs are waiting to be added or ignored.",
+    empty: "No web UIs yet.",
+    empty_discovery:
+      "Devices whose integration links to a local web page (for example ESPHome with web_server) are offered under Discovered, on the integration's page.",
+    empty_no_discovery: "Discovery is off in the integration options.",
+    empty_add: 'You can also add any local site with "Add a web UI".',
+    isolated: "Isolated",
+    isolated_hint: "Isolated: this page cannot access Home Assistant",
+    trusted: "Trusted",
+    trusted_hint: "Trusted: this page runs with Home Assistant's origin and can act as you",
+    new_tab: "Open in a new tab",
+    device_page: "Device page",
+    linked_page: "Web UI device page",
+    forget: "Forget my saved logins and data",
+    forget_short: "Forget my saved data",
+    forget_confirm: "Forget the cookies and stored data {name} keeps for you? You may have to log in to it again.",
+    not_set_up: "Local Web UIs is not set up",
+    gone: "This web UI no longer exists",
+    not_available: "This web UI is not available to you",
+    card_description:
+      "A web UI from Local Web UIs: a device's or a site's own page, isolated like in the sidebar.",
+    card_choose: "Choose a web UI in the card's settings.",
+    card_none: "There are no web UIs you can open yet.",
+    card_invalid: "Invalid configuration",
+    card_invalid_ratio: 'Invalid aspect_ratio "{value}": use a percentage (75%) or a ratio (16:9)',
+    card_view_id: "Web UI",
+    card_title: "Title",
+    card_aspect_ratio: "Aspect ratio",
+    card_aspect_ratio_hint:
+      "Height as a share of the width, such as 75% (the default) or 16:9. In a sections or panel view the card fills the space it is given.",
+  },
+  de: {
+    menu: "Menü",
+    back: "Zurück",
+    more: "Mehr",
+    reload: "Neu laden",
+    settings: "Einstellungen",
+    settings_hint: "Web-Oberflächen hinzufügen und Optionen ändern",
+    row_settings: "Einstellungen (Modus, Anmeldung, wer sie öffnen darf …)",
+    loading: "Wird geladen …",
+    connecting: "Verbindung wird hergestellt …",
+    web_uis: "Web-Oberflächen",
+    devices: "Geräte",
+    sites: "Seiten",
+    none_shared:
+      "Für dich ist noch keine Web-Oberfläche freigegeben. Ein Administrator kann das in ihren Einstellungen ändern.",
+    list_hint:
+      "Jede Web-Oberfläche ist ein Eintrag der Integration. Ihre Einstellungen öffnest du mit ⚙ in ihrer Zeile.",
+    add: "Web-Oberfläche hinzufügen",
+    discovered_one: "1 entdeckte Web-Oberfläche kann hinzugefügt oder ignoriert werden.",
+    discovered_other: "{count} entdeckte Web-Oberflächen können hinzugefügt oder ignoriert werden.",
+    empty: "Noch keine Web-Oberflächen.",
+    empty_discovery:
+      "Geräte, deren Integration auf eine lokale Webseite verweist (zum Beispiel ESPHome mit web_server), werden auf der Seite der Integration unter „Entdeckt“ angeboten.",
+    empty_no_discovery: "Die Entdeckung ist in den Optionen der Integration ausgeschaltet.",
+    empty_add: "Mit „Web-Oberfläche hinzufügen“ kannst du außerdem jede andere lokale Seite hinzufügen.",
+    isolated: "Isoliert",
+    isolated_hint: "Isoliert: Diese Seite hat keinen Zugriff auf Home Assistant",
+    trusted: "Vertrauenswürdig",
+    trusted_hint:
+      "Vertrauenswürdig: Diese Seite läuft unter der Adresse (Origin) von Home Assistant und kann in deinem Namen handeln",
+    new_tab: "In neuem Tab öffnen",
+    device_page: "Geräteseite",
+    linked_page: "Geräteseite der Web-Oberfläche",
+    forget: "Meine gespeicherten Anmeldungen und Daten löschen",
+    forget_short: "Meine gespeicherten Daten löschen",
+    forget_confirm:
+      "Cookies und Daten löschen, die {name} für dich gespeichert hat? Eventuell musst du dich dort neu anmelden.",
+    not_set_up: "Local Web UIs ist nicht eingerichtet",
+    gone: "Diese Web-Oberfläche gibt es nicht mehr",
+    not_available: "Diese Web-Oberfläche ist für dich nicht verfügbar",
+    card_description:
+      "Eine Web-Oberfläche aus Local Web UIs: die eigene Seite eines Geräts oder Dienstes, isoliert wie in der Seitenleiste.",
+    card_choose: "Wähle in den Einstellungen der Karte eine Web-Oberfläche aus.",
+    card_none: "Es gibt noch keine Web-Oberflächen, die du öffnen kannst.",
+    card_invalid: "Ungültige Konfiguration",
+    card_invalid_ratio:
+      "Ungültiges aspect_ratio „{value}“: Gib einen Prozentwert (75%) oder ein Verhältnis (16:9) an",
+    card_view_id: "Web-Oberfläche",
+    card_title: "Titel",
+    card_aspect_ratio: "Seitenverhältnis",
+    card_aspect_ratio_hint:
+      "Höhe im Verhältnis zur Breite, zum Beispiel 75% (Standard) oder 16:9. In Abschnitts- und Panel-Ansichten füllt die Karte den vorhandenen Platz.",
+  },
+};
+
+// The user's language; without hass (card configuration, card picker) the page's own
+function language(hass) {
+  const tag = hass?.locale?.language || hass?.language || document.documentElement.lang || "en";
+  return [tag, tag.split("-")[0]].find((name) => Object.hasOwn(TEXTS, name)) || "en";
+}
+
+function t(hass, key, values = {}) {
+  const text = TEXTS[language(hass)][key] ?? TEXTS.en[key];
+  return text.replace(/\{(\w+)\}/g, (_, name) => values[name] ?? "");
+}
+
+// Errors arrive in English: show our own (websocket.py) in the user's language
+const ERROR_KEYS = ["not_set_up", "gone", "not_available"];
+function errorText(hass, err) {
+  const message = err?.message || String(err);
+  const key = ERROR_KEYS.find((name) => TEXTS.en[name] === message);
+  return key ? t(hass, key) : message;
+}
+
 // A trusted web UI's frame that landed outside the proxy (the page navigated itself to
 // "/login" in a browser without the Navigation API, see inject.js) is sent back to the
 // same path under the current session. Isolated frames can't be read, nor need this
@@ -137,6 +263,9 @@ class LocalWebUiPanel extends HTMLElement {
 
   get _singleView() { return this._panel?.config?.view_id || null; }
 
+  // A text in the user's language, safe to put in the markup
+  _t(key) { return esc(t(this._hass, key)); }
+
   _closePopups() {
     this.shadowRoot?.querySelectorAll(".popup").forEach((p) => p.remove());
   }
@@ -162,8 +291,8 @@ class LocalWebUiPanel extends HTMLElement {
   _toolbar(title, subtitle, actions = "", back = false) {
     return `<style>${STYLE}</style>
       <div class="toolbar">
-        <button class="menu-toggle" title="Menu">${icon("mdi:menu", "☰")}</button>
-        ${back ? `<button class="back" title="Back">${icon("mdi:arrow-left", "←")}</button>` : ""}
+        <button class="menu-toggle" title="${this._t("menu")}">${icon("mdi:menu", "☰")}</button>
+        ${back ? `<button class="back" title="${this._t("back")}">${icon("mdi:arrow-left", "←")}</button>` : ""}
         <div class="title"><div class="main">${esc(title)}</div>${subtitle ? `<div class="sub">${esc(subtitle)}</div>` : ""}</div>
         ${actions}
       </div>`;
@@ -183,17 +312,17 @@ class LocalWebUiPanel extends HTMLElement {
   async _showList() {
     const key = this._key;
     const settings = this._admin
-      ? `<a class="button" href="${SETTINGS_PATH}" title="Add web UIs and change options">${icon("mdi:cog", "⚙")}<span class="label">Settings</span></a>`
+      ? `<a class="button" href="${SETTINGS_PATH}" title="${this._t("settings_hint")}">${icon("mdi:cog", "⚙")}<span class="label">${this._t("settings")}</span></a>`
       : "";
     this.shadowRoot.innerHTML =
       this._toolbar("Local Web UIs", "", settings) +
-      `<div class="content"><div class="inner"><div class="message">Loading…</div></div></div>`;
+      `<div class="content"><div class="inner"><div class="message">${this._t("loading")}</div></div></div>`;
     this._bindToolbar();
     let result;
     try {
       result = await this._hass.callWS({ type: "local_web_ui/views" });
     } catch (err) {
-      if (this._key === key) this._inner().innerHTML = `<div class="message">${esc(err.message || err)}</div>`;
+      if (this._key === key) this._inner().innerHTML = `<div class="message">${esc(errorText(this._hass, err))}</div>`;
       return;
     }
     if (this._key !== key) return;
@@ -209,28 +338,26 @@ class LocalWebUiPanel extends HTMLElement {
       list.length ? `<h2>${esc(title)}</h2>${list.map((v) => this._row(v)).join("")}` : "";
     if (!this._admin) {
       this._inner().innerHTML = views.length
-        ? section("Web UIs", views)
-        : `<div class="message">No web UIs are shared with you yet. An admin can share one in its settings.</div>`;
+        ? section(t(this._hass, "web_uis"), views)
+        : `<div class="message">${this._t("none_shared")}</div>`;
       this._bindRows(views);
       return;
     }
     const devices = views.filter((v) => v.device_id);
     const sites = views.filter((v) => !v.device_id);
-    let html = `<div class="actions"><span class="hint">Each web UI is an entry of the integration:
-      its settings are behind the ⚙ button on its row.</span>
-      <a class="button" href="${SETTINGS_PATH}">${icon("mdi:plus", "+")} Add a web UI</a></div>`;
+    let html = `<div class="actions"><span class="hint">${this._t("list_hint")}</span>
+      <a class="button" href="${SETTINGS_PATH}">${icon("mdi:plus", "+")} ${this._t("add")}</a></div>`;
     if (discovered) {
       html += `<a class="notice" href="${SETTINGS_PATH}">${icon("mdi:magnify", "🔍")}
-        <span>${discovered === 1 ? "1 discovered web UI is" : `${discovered} discovered web UIs are`}
-        waiting to be added or ignored.</span></a>`;
+        <span>${esc(t(this._hass, discovered === 1 ? "discovered_one" : "discovered_other", { count: discovered }))}</span></a>`;
     }
-    html += section("Devices", devices) + section("Sites", sites);
+    html += section(t(this._hass, "devices"), devices) + section(t(this._hass, "sites"), sites);
     if (!views.length) {
-      html += `<div class="message">No web UIs yet.<br>${
+      html += `<div class="message">${this._t("empty")}<br>${
         discovery
-          ? "Devices whose integration links to a local web page (for example ESPHome with <code>web_server</code>) are offered under Discovered, on the integration's page."
-          : "Discovery is off in the integration options."
-      }<br>You can also add any local site with "Add a web UI".</div>`;
+          ? this._t("empty_discovery").replace("web_server", "<code>web_server</code>")
+          : this._t("empty_no_discovery")
+      }<br>${this._t("empty_add")}</div>`;
     }
     this._inner().innerHTML = html;
     this._bindRows(views);
@@ -254,16 +381,16 @@ class LocalWebUiPanel extends HTMLElement {
 
   _row(v) {
     const desc = [v.area, v.subtitle].filter(Boolean).join(" · ");
-    const chips = v.mode === "trusted" ? `<span class="badge trusted">Trusted</span>` : "";
+    const chips = v.mode === "trusted" ? `<span class="badge trusted">${this._t("trusted")}</span>` : "";
     const glyph = v.icon || (v.device_id ? "mdi:devices" : "mdi:web");
     return `<div class="row clickable" data-id="${esc(v.view_id)}">
       ${icon(glyph)}
       <div class="text"><div class="name">${esc(v.name)}</div><div class="desc">${esc(desc)}</div></div>
       <div class="chips">${chips}</div>
       <div class="row-actions">
-        <button data-act="open-tab" title="Open in a new tab">${icon("mdi:open-in-new", "↗")}</button>
-        ${v.device_id ? `<button data-act="device" title="Device page">${icon("mdi:devices", "▣")}</button>` : ""}
-        ${this._admin ? `<button data-act="settings" title="Settings (mode, login, who can open it…)">${icon("mdi:cog", "⚙")}</button>` : ""}
+        <button data-act="open-tab" title="${this._t("new_tab")}">${icon("mdi:open-in-new", "↗")}</button>
+        ${v.device_id ? `<button data-act="device" title="${this._t("device_page")}">${icon("mdi:devices", "▣")}</button>` : ""}
+        ${this._admin ? `<button data-act="settings" title="${this._t("row_settings")}">${icon("mdi:cog", "⚙")}</button>` : ""}
       </div>
     </div>`;
   }
@@ -285,7 +412,7 @@ class LocalWebUiPanel extends HTMLElement {
       if (act === "settings") return this._navigate(`${SETTINGS_PATH}#config_entry=${view.entry_id}`);
       if (act === "device") return this._navigate(`/config/devices/device/${view.device_id}`);
     } catch (err) {
-      alert(err.message || err);
+      alert(errorText(this._hass, err));
     }
   }
 
@@ -304,13 +431,13 @@ class LocalWebUiPanel extends HTMLElement {
     this._fromList = false;
     this._backTarget = null;
     this.shadowRoot.innerHTML = this._toolbar("Local Web UIs", "", "", back) +
-      `<div class="content"><div class="message">Connecting…</div></div>`;
+      `<div class="content"><div class="message">${this._t("connecting")}</div></div>`;
     this._bindToolbar();
     let session;
     try {
       session = await this._openSession(viewId);
     } catch (err) {
-      if (this._key === key) this.shadowRoot.querySelector(".message").textContent = err.message || String(err);
+      if (this._key === key) this.shadowRoot.querySelector(".message").textContent = errorText(this._hass, err);
       return;
     }
     if (this._key !== key) return;
@@ -319,17 +446,17 @@ class LocalWebUiPanel extends HTMLElement {
     if (!fromList && view.device_id) this._backTarget = `/config/devices/device/${view.device_id}`;
     const isolated = view.mode !== "trusted";
     const badge = isolated
-      ? `<span class="badge" title="Isolated: this page cannot access Home Assistant">${icon("mdi:shield-lock", "🔒")}<span>Isolated</span></span>`
-      : `<span class="badge trusted" title="Trusted: this page runs with Home Assistant's origin and can act as you">${icon("mdi:shield-alert", "⚠")}<span>Trusted</span></span>`;
+      ? `<span class="badge" title="${this._t("isolated_hint")}">${icon("mdi:shield-lock", "🔒")}<span>${this._t("isolated")}</span></span>`
+      : `<span class="badge trusted" title="${this._t("trusted_hint")}">${icon("mdi:shield-alert", "⚠")}<span>${this._t("trusted")}</span></span>`;
     this.shadowRoot.innerHTML =
       this._toolbar(view.name, [view.area, view.subtitle].filter(Boolean).join(" · "),
         `${badge}
-         ${view.device_id ? `<button class="device" title="Device page">${icon("mdi:devices", "▣")}</button>` : ""}
-         ${view.linked_device_id ? `<button class="linked" title="Web UI device page">${icon("mdi:link-variant", "⛓")}</button>` : ""}
-         <button class="forget" title="Forget my saved logins and data">${icon("mdi:cookie-remove", "✕")}</button>
-         <button class="reload" title="Reload">${icon("mdi:refresh", "⟳")}</button>
-         <button class="newtab" title="Open in a new tab">${icon("mdi:open-in-new", "↗")}</button>
-         <button class="more" title="More">${icon("mdi:dots-vertical", "⋮")}</button>`,
+         ${view.device_id ? `<button class="device" title="${this._t("device_page")}">${icon("mdi:devices", "▣")}</button>` : ""}
+         ${view.linked_device_id ? `<button class="linked" title="${this._t("linked_page")}">${icon("mdi:link-variant", "⛓")}</button>` : ""}
+         <button class="forget" title="${this._t("forget")}">${icon("mdi:cookie-remove", "✕")}</button>
+         <button class="reload" title="${this._t("reload")}">${icon("mdi:refresh", "⟳")}</button>
+         <button class="newtab" title="${this._t("new_tab")}">${icon("mdi:open-in-new", "↗")}</button>
+         <button class="more" title="${this._t("more")}">${icon("mdi:dots-vertical", "⋮")}</button>`,
         back) +
       `<iframe title="${esc(view.name)}" src="${esc(session.url)}" ${isolated ? `sandbox="${SANDBOX}"` : ""}
                allow="fullscreen; clipboard-write" referrerpolicy="same-origin"></iframe>`;
@@ -342,10 +469,10 @@ class LocalWebUiPanel extends HTMLElement {
       if (existing) { existing.remove(); return; }
       const popup = document.createElement("div");
       popup.className = "popup";
-      let items = `<button data-act="newtab">${icon("mdi:open-in-new", "↗")} Open in a new tab</button>`;
-      if (view.device_id) items += `<button data-act="device">${icon("mdi:devices", "▣")} Device page</button>`;
-      if (view.linked_device_id) items += `<button data-act="linked">${icon("mdi:link-variant", "⛓")} Web UI device page</button>`;
-      items += `<button data-act="forget">${icon("mdi:cookie-remove", "✕")} Forget my saved data</button>`;
+      let items = `<button data-act="newtab">${icon("mdi:open-in-new", "↗")} ${this._t("new_tab")}</button>`;
+      if (view.device_id) items += `<button data-act="device">${icon("mdi:devices", "▣")} ${this._t("device_page")}</button>`;
+      if (view.linked_device_id) items += `<button data-act="linked">${icon("mdi:link-variant", "⛓")} ${this._t("linked_page")}</button>`;
+      items += `<button data-act="forget">${icon("mdi:cookie-remove", "✕")} ${this._t("forget_short")}</button>`;
       popup.innerHTML = items;
       popup.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -366,12 +493,12 @@ class LocalWebUiPanel extends HTMLElement {
       root.querySelector("iframe").src = this._session.url;
     });
     root.querySelector(".forget").addEventListener("click", async () => {
-      if (!confirm(`Forget the cookies and stored data ${view.name} keeps for you? You may have to log in to it again.`)) return;
+      if (!confirm(t(this._hass, "forget_confirm", { name: view.name }))) return;
       try {
         await this._hass.callWS({ type: "local_web_ui/clear_site_data", view_id: view.view_id });
         root.querySelector("iframe").src = this._session.url;
       } catch (err) {
-        alert(err.message || err);
+        alert(errorText(this._hass, err));
       }
     });
     // A tab of its own gets its own session, separate from the iframe's
@@ -382,7 +509,7 @@ class LocalWebUiPanel extends HTMLElement {
         if (tab) tab.location = own.url;
       } catch (err) {
         tab?.close();
-        alert(err.message || err);
+        alert(errorText(this._hass, err));
       }
     });
     // Keep the session alive while the view is open, even if the page goes quiet
@@ -462,9 +589,9 @@ class LocalWebUiCard extends HTMLElement {
   }
 
   setConfig(config) {
-    if (!config || typeof config !== "object") throw new Error("Invalid configuration");
+    if (!config || typeof config !== "object") throw new Error(t(this._hass, "card_invalid"));
     if (config.aspect_ratio != null && aspectPercent(config.aspect_ratio) === null) {
-      throw new Error(`Invalid aspect_ratio "${config.aspect_ratio}": use a percentage (75%) or a ratio (16:9)`);
+      throw new Error(t(this._hass, "card_invalid_ratio", { value: config.aspect_ratio }));
     }
     const changed = !this._config || this._config.view_id !== config.view_id;
     this._config = { ...config };
@@ -510,7 +637,7 @@ class LocalWebUiCard extends HTMLElement {
     const body = session
       ? `<iframe title="${esc(view.name)}" src="${esc(session.url)}" ${isolated ? `sandbox="${SANDBOX}"` : ""}
                  allow="fullscreen; clipboard-write" referrerpolicy="same-origin"></iframe>`
-      : `<div class="message">${esc(message || "Connecting…")}</div>`;
+      : `<div class="message">${esc(message || t(this._hass, "connecting"))}</div>`;
     this.shadowRoot.innerHTML = `<style>${CARD_STYLE}</style>
       <${card} class="card" ${config.title ? `header="${esc(config.title)}"` : ""}>
         <div class="frame" style="padding-top: ${ratio}%">${body}</div>
@@ -527,14 +654,14 @@ class LocalWebUiCard extends HTMLElement {
     if (!this.isConnected || !this._hass || !this._config) return;
     const viewId = this._config.view_id;
     if (!viewId) {
-      this._render("Choose a web UI in the card's settings.");
+      this._render(t(this._hass, "card_choose"));
       return;
     }
     this._render();
     try {
       this._session = await this._open(viewId);
     } catch (err) {
-      if (generation === this._generation) this._render(err?.message || String(err));
+      if (generation === this._generation) this._render(errorText(this._hass, err));
       return;
     }
     if (generation !== this._generation) return;
@@ -579,7 +706,7 @@ class LocalWebUiCardEditor extends HTMLElement {
     try {
       this._views = (await this._hass.callWS({ type: "local_web_ui/views" })).views;
     } catch (err) {
-      this._error = err?.message || String(err);
+      this._error = errorText(this._hass, err);
     }
     this._render();
   }
@@ -587,7 +714,7 @@ class LocalWebUiCardEditor extends HTMLElement {
   _render() {
     if (!this._hass || !this._config) return;
     if (this._error || (this._views && !this._views.length)) {
-      this.innerHTML = `<p>${esc(this._error || "There are no web UIs you can open yet.")}</p>`;
+      this.innerHTML = `<p>${esc(this._error || t(this._hass, "card_none"))}</p>`;
       this._form = null;
       return;
     }
@@ -595,11 +722,10 @@ class LocalWebUiCardEditor extends HTMLElement {
     if (!this._form) {
       this.innerHTML = "";
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (field) =>
-        ({ view_id: "Web UI", title: "Title", aspect_ratio: "Aspect ratio" })[field.name];
+      this._form.computeLabel = (field) => t(this._hass, `card_${field.name}`);
       this._form.computeHelper = (field) =>
         field.name === "aspect_ratio"
-          ? `Height as a share of the width, such as 75% (the default) or 16:9. In a sections or panel view the card fills the space it is given.`
+          ? t(this._hass, "card_aspect_ratio_hint")
           : undefined;
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
@@ -649,7 +775,8 @@ if (!window.customCards.some((card) => card.type === CARD_TYPE)) {
   window.customCards.push({
     type: CARD_TYPE,
     name: "Local Web UI",
-    description: "A web UI from Local Web UIs: a device's or a site's own page, isolated like in the sidebar.",
+    // Read when the card picker opens, once the user's language is known
+    get description() { return t(null, "card_description"); },
     preview: false,
     documentationURL: "https://github.com/ashald/ha-local-web-ui#dashboard-card",
   });
