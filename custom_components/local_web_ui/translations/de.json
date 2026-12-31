@@ -1,0 +1,180 @@
+{
+  "config": {
+    "flow_title": "{name}",
+    "step": {
+      "hub": {
+        "title": "Local Web UIs",
+        "description": "Öffne die Web-Oberflächen lokaler Geräte und Seiten direkt in Home Assistant. Dieser Eintrag enthält die Optionen für alle. Geräte, die auf eine lokale Webseite verweisen (zum Beispiel ESPHome mit web_server), werden unter „Entdeckt“ angeboten. Andere Seiten fügst du mit „Eintrag hinzufügen“ hinzu.",
+        "data": {
+          "link_device_pages": "Ursprüngliche „Besuchen“-Links der Geräte ersetzen"
+        },
+        "data_description": {
+          "link_device_pages": "Standardmäßig aus. Wenn aktiviert, führen die „Besuchen“-Links von Geräten anderer Integrationen zu deren Local Web UI. Einzelne Web-Oberflächen können davon abweichen. Zu jeder Local Web UI gehört außerdem ein eigenes verknüpftes Gerät, dessen Schaltfläche „Besuchen“ auch ohne diese Einstellung funktioniert."
+        }
+      },
+      "web_ui": {
+        "title": "Web-Oberfläche hinzufügen",
+        "description": "Jede Webseite, die dein Home-Assistant-Server erreichen kann: ein Gerät, ein Router, ein Drucker, ein anderer Server.",
+        "data": {
+          "name": "Name",
+          "url": "URL",
+          "mode": "Modus",
+          "trusted_acknowledged": "Mir ist klar, dass eine vertrauenswürdige Web-Oberfläche volle Administratorrechte in Home Assistant erhält",
+          "visit_link": "Schaltfläche „Besuchen“ auf der Geräteseite",
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "token_header": "Token senden",
+          "token": "Token",
+          "identity": "Der Seite mitteilen, wer sie ansieht",
+          "audience": "Zielgruppe (Audience)",
+          "users": "Wer sie noch öffnen darf",
+          "show_in_sidebar": "In Seitenleiste anzeigen",
+          "icon": "Symbol"
+        },
+        "data_description": {
+          "url": "Die vollständige Adresse der Seite, einschließlich http oder https und des Ports, falls er vom Standard abweicht.",
+          "mode": "„Isoliert“ (empfohlen) hält die Seite von Home Assistant getrennt: Sie kann keine Daten von Home Assistant lesen und nicht in deinem Namen handeln, ihre Anmeldungen und ihr Speicher funktionieren trotzdem. „Vertrauenswürdig“ führt sie unter der Adresse (Origin) von Home Assistant aus, was einige Seiten benötigen (zum Beispiel solche, die IndexedDB verwenden). Die Skripte einer vertrauenswürdigen Seite erhalten volle Administratorrechte in Home Assistant. Nutze das nur für Seiten, denen du vollständig vertraust.",
+          "trusted_acknowledged": "Für den Modus „Vertrauenswürdig“ erforderlich.",
+          "verify_ssl": "Für Geräte mit selbst signierten Zertifikaten ausschalten.",
+          "username": "Optional. Wird per HTTP-Basic- oder Digest-Authentifizierung gesendet, damit du nicht nach einer Anmeldung gefragt wirst.",
+          "password": "Das Passwort zum Benutzernamen. Lass es beim Bearbeiten leer, um das gespeicherte zu behalten.",
+          "token_header": "Für Seiten, die statt einer Anmeldung einen API-Token oder -Schlüssel verwenden: wie er bei jeder Anfrage gesendet wird. Wähle eine der aufgeführten Möglichkeiten oder gib den Namen eines Headers ein. Der Browser bekommt den Token nie zu sehen.",
+          "token": "Lass das Feld beim Bearbeiten leer, um den gespeicherten Token zu behalten. Wähle „Kein Token“, um ihn zu entfernen.",
+          "identity": "Sendet der Seite bei jeder Anfrage, welcher Home-Assistant-Benutzer diese Web-Oberfläche ansieht, und zwar als kurzlebigen, von Home Assistant signierten Token (ein OpenID-Connect-JWT). Die Seite oder ein vorgeschaltetes Gateway wie oauth2-proxy prüft ihn mit den Schlüsseln, die Home Assistant veröffentlicht. Die Angaben zur Person legst du in den Optionen von Local Web UIs fest. Wähle eine der aufgeführten Möglichkeiten oder gib den Namen eines Headers ein, in dem der Token gesendet wird. Sende ihn nur an Seiten, denen du vertraust: Er verrät, wer du bist.",
+          "audience": "Die Zielgruppe des Tokens (aud), die von der Seite geprüft wird. Leer lassen für die eigene Adresse der Seite (Schema, Host und Port).",
+          "users": "Administratoren können jede Web-Oberfläche öffnen. Die hier ausgewählten Benutzer ohne Administratorrechte können diese ebenfalls öffnen: über ihren Eintrag in der Seitenleiste, die Liste der Local Web UIs oder eine Dashboard-Karte. Sie verwenden dabei die hier gespeicherten Anmeldedaten oder den Token. Ist die Web-Oberfläche vertrauenswürdig, können ihre Seiten in Home Assistant im Namen dieser Benutzer handeln. Die Einträge in der Seitenleiste sind für alle gleich. Andere Benutzer sehen den Eintrag also auch, können ihn aber nicht öffnen.",
+          "show_in_sidebar": "Fügt der Seitenleiste einen Eintrag hinzu, der diese Web-Oberfläche direkt öffnet."
+        }
+      },
+      "discovery_confirm": {
+        "title": "Web-Oberfläche von {name}",
+        "description": "Die Web-Oberfläche von {name} ({url}) in Home Assistant öffnen? {subtitle} Das verknüpfte Local-Web-UI-Gerät hat eine eigene Schaltfläche „Besuchen“. Ob der ursprüngliche Link des Geräts ersetzt wird, bestimmt die allgemeine Einstellung für „Besuchen“-Links. In den Einstellungen dieser Web-Oberfläche kannst du davon abweichen."
+      }
+    },
+    "error": {
+      "name_required": "Gib einen Namen ein.",
+      "invalid_url": "Gib eine URL mit http:// oder https:// und einem Host ein.",
+      "trusted_not_acknowledged": "Der Modus „Vertrauenswürdig“ muss von dir bestätigt werden.",
+      "invalid_token_header": "Gib einen Header-Namen aus Buchstaben, Ziffern und Bindestrichen ein. Header, die der Proxy selbst setzt (wie Host, Cookie oder Origin), sind nicht möglich.",
+      "token_required": "Gib den Token ein.",
+      "token_conflicts_with_login": "Der Benutzername wird bereits im Authorization-Header gesendet. Sende den Token in einem anderen Header oder lass den Benutzernamen leer.",
+      "invalid_identity_header": "Gib einen Header-Namen aus Buchstaben, Ziffern und Bindestrichen ein. Header, die der Proxy selbst setzt (wie Host, Cookie oder Origin), sind nicht möglich.",
+      "identity_conflicts_with_authorization": "Der Authorization-Header enthält bereits den Benutzernamen oder den Token. Sende die Angabe, wer die Seite ansieht, in einem anderen Header.",
+      "identity_conflicts_with_token": "In diesem Header wird bereits der Token gesendet. Wähle einen anderen.",
+      "invalid_audience": "Die Zielgruppe ist ein einzelnes Wort ohne Leerzeichen, meist die Adresse der Seite."
+    },
+    "abort": {
+      "already_configured": "Diese Web-Oberfläche ist bereits eingerichtet.",
+      "already_in_progress": "Die Einrichtung läuft bereits."
+    }
+  },
+  "options": {
+    "step": {
+      "hub": {
+        "title": "Optionen von Local Web UIs",
+        "description": "Optionen für alle Web-Oberflächen. Jede Web-Oberfläche hat eigene Einstellungen, erreichbar über das Zahnrad ihres Eintrags. Die Liste der Web-Oberflächen findest du unter [Local Web UIs]({panel_url}). Web-Oberflächen, denen mitgeteilt wird, wer sie ansieht, erhalten Token vom Aussteller {issuer}.",
+        "data": {
+          "discovery": "Web-Oberflächen von Geräten entdecken",
+          "link_device_pages": "Ursprüngliche „Besuchen“-Links der Geräte ersetzen",
+          "show_panel": "Liste der Web-Oberflächen in der Seitenleiste anzeigen",
+          "panel_title": "Name in der Seitenleiste",
+          "panel_icon": "Symbol in der Seitenleiste",
+          "local_domains": "Lokale Domain-Endungen",
+          "identity_url": "Adresse von Home Assistant für Identitätsprüfungen",
+          "identity_claims": "Angaben zu Personen für Identitäts-Token"
+        },
+        "data_description": {
+          "discovery": "Bietet Geräte an, deren Integration auf eine lokale Webseite verweist (Schaltfläche „Besuchen“), etwa ESPHome-Geräte mit web_server, WLED oder Drucker. Sie erscheinen unter „Entdeckt“, wo du sie einzeln hinzufügen oder ignorieren kannst.",
+          "link_device_pages": "Die „Besuchen“-Links von Geräten anderer Integrationen führen dann zu deren Local Web UI. Das gilt für Web-Oberflächen, die der allgemeinen Einstellung folgen. Einzelne Web-Oberflächen können ihren ursprünglichen Link ausdrücklich ersetzen oder behalten.",
+          "show_panel": "Die eigenen Seiten der Web-Oberflächen funktionieren auch, wenn die Liste ausgeblendet ist.",
+          "panel_title": "Leer lassen für „Local Web UIs“.",
+          "panel_icon": "Symbol der Liste in der Seitenleiste.",
+          "local_domains": "Domains deines Heimnetzes, deren Geräte entdeckt werden können, zusätzlich zu .local und .home.arpa. Mit Leerzeichen oder Kommas trennen (zum Beispiel lan).{own_domain}",
+          "identity_url": "Unter dieser Adresse erreichen die Seiten (oder ihr Gateway) Home Assistant, um die Schlüssel abzurufen, mit denen sie prüfen, wer sie ansieht. Der Aussteller ist diese Adresse, gefolgt von /api/local_web_ui/identity. Leer lassen für die eigene Adresse von Home Assistant ({default_url}).",
+          "identity_claims": "Optionale Angaben, die den Token der einzelnen Personen hinzugefügt werden, zugeordnet über den Home-Assistant-Benutzernamen (oder die Benutzer-ID). Token enthalten immer die Benutzer-ID (sub), den Namen und den Benutzernamen (preferred_username). Hier kannst du einen anderen Benutzernamen, eine E-Mail-Adresse oder Gruppen festlegen, zum Beispiel:\nirena:\n  preferred_username: irena\n  email: irena@example.com\n  groups: [family]"
+        }
+      },
+      "web_ui": {
+        "title": "Einstellungen der Web-Oberfläche",
+        "description": "[Diese Web-Oberfläche öffnen]({panel_url})",
+        "data": {
+          "name": "Name",
+          "url": "URL",
+          "mode": "Modus",
+          "trusted_acknowledged": "Mir ist klar, dass eine vertrauenswürdige Web-Oberfläche volle Administratorrechte in Home Assistant erhält",
+          "visit_link": "Schaltfläche „Besuchen“ auf der Geräteseite",
+          "verify_ssl": "SSL-Zertifikat prüfen",
+          "username": "Benutzername",
+          "password": "Passwort",
+          "token_header": "Token senden",
+          "token": "Token",
+          "identity": "Der Seite mitteilen, wer sie ansieht",
+          "audience": "Zielgruppe (Audience)",
+          "users": "Wer sie noch öffnen darf",
+          "show_in_sidebar": "In Seitenleiste anzeigen",
+          "icon": "Symbol"
+        },
+        "data_description": {
+          "url": "Die vollständige Adresse der Seite, einschließlich http oder https und des Ports, falls er vom Standard abweicht.",
+          "mode": "„Isoliert“ (empfohlen) hält die Seite von Home Assistant getrennt: Sie kann keine Daten von Home Assistant lesen und nicht in deinem Namen handeln, ihre Anmeldungen und ihr Speicher funktionieren trotzdem. „Vertrauenswürdig“ führt sie unter der Adresse (Origin) von Home Assistant aus, was einige Seiten benötigen (zum Beispiel solche, die IndexedDB verwenden). Die Skripte einer vertrauenswürdigen Seite erhalten volle Administratorrechte in Home Assistant. Nutze das nur für Seiten, denen du vollständig vertraust.",
+          "trusted_acknowledged": "Für den Modus „Vertrauenswürdig“ erforderlich.",
+          "visit_link": "Der allgemeinen Einstellung folgen, den ursprünglichen „Besuchen“-Link des Geräts ausdrücklich ersetzen oder ihn behalten. Das verknüpfte Local-Web-UI-Gerät öffnet die Web-Oberfläche immer hier.",
+          "verify_ssl": "Für Geräte mit selbst signierten Zertifikaten ausschalten.",
+          "username": "Optional. Wird per HTTP-Basic- oder Digest-Authentifizierung gesendet, damit du nicht nach einer Anmeldung gefragt wirst.",
+          "password": "Das Passwort zum Benutzernamen. Lass es beim Bearbeiten leer, um das gespeicherte zu behalten.",
+          "token_header": "Für Seiten, die statt einer Anmeldung einen API-Token oder -Schlüssel verwenden: wie er bei jeder Anfrage gesendet wird. Wähle eine der aufgeführten Möglichkeiten oder gib den Namen eines Headers ein. Der Browser bekommt den Token nie zu sehen.",
+          "token": "Lass das Feld beim Bearbeiten leer, um den gespeicherten Token zu behalten. Wähle „Kein Token“, um ihn zu entfernen.",
+          "identity": "Sendet der Seite bei jeder Anfrage, welcher Home-Assistant-Benutzer diese Web-Oberfläche ansieht, und zwar als kurzlebigen, von Home Assistant signierten Token (ein OpenID-Connect-JWT). Die Seite oder ein vorgeschaltetes Gateway wie oauth2-proxy prüft ihn mit den Schlüsseln, die Home Assistant veröffentlicht. Die Angaben zur Person legst du in den Optionen von Local Web UIs fest. Wähle eine der aufgeführten Möglichkeiten oder gib den Namen eines Headers ein, in dem der Token gesendet wird. Sende ihn nur an Seiten, denen du vertraust: Er verrät, wer du bist.",
+          "audience": "Die Zielgruppe des Tokens (aud), die von der Seite geprüft wird. Leer lassen für die eigene Adresse der Seite (Schema, Host und Port).",
+          "users": "Administratoren können jede Web-Oberfläche öffnen. Die hier ausgewählten Benutzer ohne Administratorrechte können diese ebenfalls öffnen: über ihren Eintrag in der Seitenleiste, die Liste der Local Web UIs oder eine Dashboard-Karte. Sie verwenden dabei die hier gespeicherten Anmeldedaten oder den Token. Ist die Web-Oberfläche vertrauenswürdig, können ihre Seiten in Home Assistant im Namen dieser Benutzer handeln. Die Einträge in der Seitenleiste sind für alle gleich. Andere Benutzer sehen den Eintrag also auch, können ihn aber nicht öffnen.",
+          "show_in_sidebar": "Fügt der Seitenleiste einen Eintrag hinzu, der diese Web-Oberfläche direkt öffnet."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Gib einen Namen ein.",
+      "invalid_url": "Gib eine URL mit http:// oder https:// und einem Host ein.",
+      "trusted_not_acknowledged": "Der Modus „Vertrauenswürdig“ muss von dir bestätigt werden.",
+      "invalid_token_header": "Gib einen Header-Namen aus Buchstaben, Ziffern und Bindestrichen ein. Header, die der Proxy selbst setzt (wie Host, Cookie oder Origin), sind nicht möglich.",
+      "token_required": "Gib den Token ein.",
+      "token_conflicts_with_login": "Der Benutzername wird bereits im Authorization-Header gesendet. Sende den Token in einem anderen Header oder lass den Benutzernamen leer.",
+      "invalid_identity_header": "Gib einen Header-Namen aus Buchstaben, Ziffern und Bindestrichen ein. Header, die der Proxy selbst setzt (wie Host, Cookie oder Origin), sind nicht möglich.",
+      "identity_conflicts_with_authorization": "Der Authorization-Header enthält bereits den Benutzernamen oder den Token. Sende die Angabe, wer die Seite ansieht, in einem anderen Header.",
+      "identity_conflicts_with_token": "In diesem Header wird bereits der Token gesendet. Wähle einen anderen.",
+      "invalid_audience": "Die Zielgruppe ist ein einzelnes Wort ohne Leerzeichen, meist die Adresse der Seite.",
+      "invalid_identity_url": "Gib die Adresse von Home Assistant mit http:// oder https:// und einem Host ein, ohne Abfrageteil (alles ab „?“).",
+      "invalid_identity_claims": "Gib einen Eintrag pro Person ein: den Home-Assistant-Benutzernamen (oder die Benutzer-ID), dann die Angaben (Claims), die hinzugefügt werden sollen, zum Beispiel:\nirena:\n  email: irena@example.com\n  groups: [family]",
+      "unknown_identity_user": "Jeder Eintrag muss der Benutzername oder die Benutzer-ID eines Home-Assistant-Benutzers sein.",
+      "reserved_identity_claim": "iss, sub, aud, exp, nbf, iat und jti setzt Home Assistant selbst."
+    }
+  },
+  "selector": {
+    "mode": {
+      "options": {
+        "isolated": "Isoliert (empfohlen)",
+        "trusted": "Vertrauenswürdig"
+      }
+    },
+    "visit_link": {
+      "options": {
+        "default": "Wie in den Optionen von Local Web UIs festgelegt",
+        "here": "Web-Oberfläche hier öffnen",
+        "device": "Gerät direkt öffnen"
+      }
+    },
+    "token_header": {
+      "options": {
+        "none": "Kein Token",
+        "bearer": "Im Authorization-Header, als Bearer-Token",
+        "x-api-key": "Im X-Api-Key-Header"
+      }
+    },
+    "identity": {
+      "options": {
+        "none": "Nicht senden",
+        "bearer": "Im Authorization-Header, als Bearer-Token (zum Beispiel für oauth2-proxy)"
+      }
+    }
+  }
+}
